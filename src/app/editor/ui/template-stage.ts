@@ -15,6 +15,7 @@ import { Layer, TemplateState } from '../model/template-state';
 import { EditorStore } from '../editor-store';
 import { Corner, Point, resizeFromCorner } from '../model/image-geometry';
 import { ImageFade } from './image-fade';
+import { snapPosition } from '../model/snapping';
 
 interface Gesture {
   readonly id: string;
@@ -22,6 +23,8 @@ interface Gesture {
   readonly pointerId: number;
   readonly target: HTMLElement;
   readonly start: Point;
+  last: Point;
+  readonly height: number;
   readonly corner: Corner | null;
   active: boolean;
 }
@@ -39,6 +42,7 @@ export class TemplateStage implements OnDestroy {
   protected readonly corners: readonly Corner[] = ['nw', 'ne', 'se', 'sw'];
   protected readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   protected readonly frameHeight = signal(0);
+  protected readonly guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
   private readonly store = inject(EditorStore);
   private gesture: Gesture | null = null;
   constructor() {
@@ -76,12 +80,15 @@ export class TemplateStage implements OnDestroy {
     event.stopPropagation();
     this.selectLayer.emit(layer.id);
     const target = event.currentTarget as HTMLElement;
+    const point = this.canvasPoint(event);
     this.gesture = {
       id: layer.id,
       layer,
       pointerId: event.pointerId,
       target,
-      start: this.canvasPoint(event),
+      start: point,
+      last: point,
+      height: layer.type === 'image' ? layer.height : target.getBoundingClientRect().height,
       corner,
       active: false,
     };
@@ -91,6 +98,10 @@ export class TemplateStage implements OnDestroy {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     const point = this.canvasPoint(event);
+    gesture.last = point;
+    this.applyGesture(gesture, point, event.altKey);
+  }
+  private applyGesture(gesture: Gesture, point: Point, altKey: boolean): void {
     const delta = { x: point.x - gesture.start.x, y: point.y - gesture.start.y };
     if (!gesture.active) {
       if (Math.hypot(delta.x, delta.y) < 3) return;
@@ -98,12 +109,25 @@ export class TemplateStage implements OnDestroy {
       this.store.beginEdit(gesture.corner ? 'Resize image' : 'Move layer');
     }
     if (gesture.corner && gesture.layer.type === 'image') {
+      this.guides.set({ x: null, y: null });
       this.store.setImageGeometry(
         gesture.id,
         resizeFromCorner(gesture.layer, gesture.corner, delta),
       );
     } else {
-      const position = { x: gesture.layer.x + delta.x, y: gesture.layer.y + delta.y };
+      const snapped = snapPosition(
+        {
+          x: gesture.layer.x + delta.x,
+          y: gesture.layer.y + delta.y,
+          width: gesture.layer.width,
+          height: gesture.height,
+          rotate: gesture.layer.type === 'image' ? gesture.layer.rotate : 0,
+        },
+        this.template().container,
+        !altKey,
+      );
+      this.guides.set({ x: snapped.guideX, y: snapped.guideY });
+      const position = { x: snapped.x, y: snapped.y };
       if (gesture.layer.type === 'image') this.store.updateImage(gesture.id, position);
       else this.store.updateText(gesture.id, position);
     }
@@ -122,6 +146,15 @@ export class TemplateStage implements OnDestroy {
     if (event.key === 'Escape' && this.gesture) {
       event.preventDefault();
       this.stopGesture(true);
+    } else if (event.key === 'Alt' && this.gesture?.active && !this.gesture.corner) {
+      event.preventDefault();
+      this.applyGesture(this.gesture, this.gesture.last, true);
+    }
+  }
+  @HostListener('document:keyup', ['$event'])
+  protected keyup(event: KeyboardEvent): void {
+    if (event.key === 'Alt' && this.gesture?.active && !this.gesture.corner) {
+      this.applyGesture(this.gesture, this.gesture.last, false);
     }
   }
   @HostListener('window:blur')
@@ -135,6 +168,7 @@ export class TemplateStage implements OnDestroy {
     const gesture = this.gesture;
     if (!gesture) return;
     this.gesture = null;
+    this.guides.set({ x: null, y: null });
     if (cancel) this.store.cancelEdit();
     else if (gesture.active) this.store.commitEdit();
     if (gesture.target.hasPointerCapture?.(gesture.pointerId)) {

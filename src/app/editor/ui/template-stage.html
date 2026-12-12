@@ -80,6 +80,12 @@
         }
       </div>
     }
+    @if (guides().x !== null) {
+      <div class="snap-guide vertical" aria-hidden="true" [style.left.px]="guides().x"></div>
+    }
+    @if (guides().y !== null) {
+      <div class="snap-guide horizontal" aria-hidden="true" [style.top.px]="guides().y"></div>
+    }
   </div>
   <p class="stage-caption">Live preview</p>
 </div>

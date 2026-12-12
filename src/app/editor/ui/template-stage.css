@@ -80,6 +80,22 @@
   bottom: -6px;
   cursor: nesw-resize;
 }
+.snap-guide {
+  position: absolute;
+  pointer-events: none;
+  background: #d51a83;
+  z-index: 2;
+}
+.snap-guide.vertical {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.snap-guide.horizontal {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
 .stage-caption {
   text-align: center;
   color: var(--muted);
