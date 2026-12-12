@@ -1,0 +1,51 @@
+import {
+  createEmptyTemplate,
+  createImageLayer,
+  createTextLayer,
+  TemplateState,
+} from './template-state';
+
+/** Bundled illustration and normal layers, rendered by the same DOM preview. */
+export function createExampleTemplate(): TemplateState {
+  return {
+    ...createEmptyTemplate(),
+    components: [
+      {
+        ...createImageLayer('example-coast'),
+        src: 'images/amalfi.svg',
+        x: 0,
+        y: 0,
+        width: 300,
+        height: 384,
+      },
+      {
+        ...createTextLayer('example-title'),
+        text: 'Amalfi',
+        x: 24,
+        y: 400,
+        width: 252,
+        fontFamily: 'Georgia',
+        fontSize: 52,
+        fontWeight: 'bold',
+      },
+      {
+        ...createTextLayer('example-subtitle'),
+        text: 'A guide to the coast',
+        x: 24,
+        y: 478,
+        width: 252,
+        fontSize: 22,
+      },
+      {
+        ...createTextLayer('example-cta'),
+        text: 'Explore now →',
+        x: 24,
+        y: 532,
+        width: 252,
+        fontSize: 18,
+        color: '#1555e8',
+        textDecoration: 'underline',
+      },
+    ],
+  };
+}

@@ -28,7 +28,9 @@
     <div class="toolbar-group insert-actions">
       <button (click)="store.add('image')"><app-icon name="image" />Add image</button>
       <button (click)="store.add('text')"><app-icon name="text" />Add text</button>
-      <button disabled><app-icon name="file" />New blank</button>
+      <button [disabled]="!template().components.length" (click)="store.newBlank()">
+        <app-icon name="file" />New blank
+      </button>
     </div>
     <div class="toolbar-end">
       <span class="build-status"
@@ -129,15 +131,21 @@
       <app-editor-panel heading="Properties" [hint]="store.selectedLayer()?.type ?? 'No selection'">
         @if (store.selectedLayer(); as layer) {
           <div class="selection-summary">
-            <span class="empty-icon"><app-icon [name]="layer.type" /></span>
-            <h3>{{ layerName(layer) }}</h3>
-            <dl>
-              <dt>Position</dt>
-              <dd>{{ layer.x }}, {{ layer.y }} px</dd>
-              <dt>Width</dt>
-              <dd>{{ layer.width }} px</dd>
-            </dl>
-            <p>Property controls are coming next.</p>
+            @if (layer.type === 'text') {
+              @for (textLayer of [layer]; track textLayer.id) {
+                <app-text-properties [layer]="textLayer" />
+              }
+            } @else {
+              <span class="empty-icon"><app-icon [name]="layer.type" /></span>
+              <h3>{{ layerName(layer) }}</h3>
+              <dl>
+                <dt>Position</dt>
+                <dd>{{ layer.x }}, {{ layer.y }} px</dd>
+                <dt>Width</dt>
+                <dd>{{ layer.width }} px</dd>
+              </dl>
+              <p>Property controls are coming next.</p>
+            }
             <button class="delete-layer" (click)="store.remove(layer.id)">Delete layer</button>
           </div>
         } @else {

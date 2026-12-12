@@ -1,6 +1,6 @@
 # HTML Template Editor
 
-An Angular editor for fixed-size HTML templates. P1–P3 are implemented. Add images and text, select and reorder layers, delete them, undo/redo actions and navigate the session history. Property editing, file loading, gestures, persistence and export are upcoming. History currently lasts for the open session only. New blank and Export JSON remain disabled.
+An Angular editor for fixed-size HTML templates. P1–P4 are implemented, including the example document (P3b). The editor opens with a four-layer Amalfi illustration. Add images and text, select and reorder layers, edit all text properties, clear the document with New blank, undo/redo actions and navigate session history. Image property controls, file loading, gestures, persistence and export are upcoming. History currently lasts for the open session only. Export JSON remains disabled.
 
 ## Setup
 
@@ -31,6 +31,8 @@ pnpm build
 - `src/app/editor/ui/` contains the shared panels, typed SVG icons, native DOM preview with selection overlay, and active-row reveal directive.
 - `src/app/editor/model/template-state.ts` defines the serializable document and image/text layer types. Pure immutable operations live in `layer-operations.ts`.
 - `src/app/editor/editor-store.ts` owns the history, its current position, an optional continuous edit and selection. The current document, selected layer and reverse layer list are computed signals. Each editor receives its own service instance.
+- `src/app/editor/properties/` contains the text inspector and reusable numeric field with a local input draft, validation and edit boundaries.
+- `src/app/editor/model/example-template.ts` builds the example from normal layers. Its original SVG illustration is bundled in `public/images/amalfi.svg`.
 - `src/styles.css` defines the neutral background, glass surfaces and shared visual tokens.
 - `docs/` contains the specification, architecture, development prompts, UI concepts and acceptance scenarios. The text specifications take precedence over illustrative screenshots.
 
@@ -38,8 +40,10 @@ The preview is a native `div` sized from the document to 300 × 600 CSS pixels w
 
 ## Current verification
 
-There are 21 tests covering layer operations, history grouping, no-op edits, branching, selection and keyboard interactions. Chrome checks verified native DOM layers, stacking order, selection, Delete, Undo/Redo, history branching and independent overflow. Layout checks cover 1440 × 900 and 1280 × 720. Full editor acceptance remains scheduled in `docs/plan.md`.
+There are 26 tests covering layer operations, history grouping, no-op edits, branching, selection, keyboard interactions, text fields and the example document. Chrome checks verified native DOM layers, stacking order, selection, Delete, Undo/Redo, history branching and independent overflow. Layout checks cover 1440 × 900 and 1280 × 720. Full editor acceptance remains scheduled in `docs/plan.md`.
 
 Use ⌘Z / Ctrl+Z to undo and ⇧⌘Z / Ctrl+Shift+Z to redo outside editable fields. Delete removes the selected layer. Clicking a History row restores that state. A new action after Undo replaces future actions.
 
-Next milestones are P3b (the example document) and P4 (text properties). AI-assisted layout is deferred until the main editor is complete.
+Chrome checks also cover literal multi-line text, input cursor preservation, numeric limits, font and style changes, switching layers during invalid input, and undoing New blank.
+
+Next milestone is P5a (image geometry and style controls). AI-assisted layout is deferred until the main editor is complete.

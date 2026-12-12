@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import { createExampleTemplate } from './model/example-template';
 import {
   addLayer,
   layersEqual,
@@ -79,6 +80,21 @@ export class EditorStore {
     return index >= 0 && index < this.template().components.length - 1;
   });
   readonly canMoveDown = computed(() => this.selectedIndex() > 0);
+
+  initializeExample(): void {
+    if (this.history().length !== 1 || this.template().components.length) return;
+    this.state.set({
+      entries: [
+        { id: this.nextEntryId++, label: 'Open example', template: createExampleTemplate() },
+      ],
+      position: 0,
+      edit: null,
+      selectedId: 'example-title',
+    });
+  }
+  newBlank(): void {
+    this.command('New blank', () => createEmptyTemplate());
+  }
 
   add(type: 'image' | 'text'): void {
     this.commitEdit();

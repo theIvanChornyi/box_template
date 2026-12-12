@@ -41,10 +41,9 @@
             [style.text-decoration]="layer.textDecoration"
             [style.color]="layer.color"
             [style.text-align]="layer.textAlign"
+            [textContent]="layer.text"
             (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
-          >
-            {{ layer.text }}
-          </div>
+          ></div>
         }
       }
     </div>

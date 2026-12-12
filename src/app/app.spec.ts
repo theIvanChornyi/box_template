@@ -17,11 +17,15 @@ describe('Editor interactions', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  async function setup() {
+  async function setup(blank = true) {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const screen = fixture.nativeElement as HTMLElement;
     const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
+    if (blank) {
+      store.newBlank();
+      await fixture.whenStable();
+    }
     return { fixture, screen, store };
   }
   function click(screen: HTMLElement, text: string) {
@@ -31,14 +35,16 @@ describe('Editor interactions', () => {
     expect(button).toBeTruthy();
     button!.click();
   }
-  it('starts with both document panels, an empty template and available add actions', async () => {
-    const { screen } = await setup();
+  it('starts with both document panels, a selected example title and available add actions', async () => {
+    const { screen } = await setup(false);
     expect(screen.querySelector('[aria-label="Layers"]')).toBeTruthy();
     expect(screen.querySelector('[aria-label="History"]')).toBeTruthy();
     const template = screen.querySelector<HTMLElement>('.template');
     expect(template?.style.width).toBe('300px');
     expect(template?.style.height).toBe('600px');
-    expect(template?.children.length).toBe(0);
+    expect(template?.children.length).toBe(4);
+    expect(screen.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Amalfi');
+    expect(screen.querySelector<HTMLSelectElement>('select')?.value).toBe('Georgia');
     expect(screen.querySelector<HTMLButtonElement>('[aria-label="Undo"]')?.disabled).toBe(true);
     expect(screen.textContent).not.toContain('Saved locally');
   });
@@ -103,10 +109,10 @@ describe('Editor interactions', () => {
     click(screen, 'Add image');
     click(screen, 'Add text');
     await fixture.whenStable();
-    screen.querySelectorAll<HTMLButtonElement>('.history-entry')[1].click();
+    screen.querySelectorAll<HTMLButtonElement>('.history-entry')[2].click();
     await fixture.whenStable();
     expect(store.template().components).toHaveLength(1);
-    expect(screen.querySelectorAll('.history-entry')).toHaveLength(3);
+    expect(screen.querySelectorAll('.history-entry')).toHaveLength(4);
     expect(screen.querySelectorAll('.future')).toHaveLength(1);
     expect(store.canRedo()).toBe(true);
     click(screen, 'Add image');

@@ -5,10 +5,11 @@ import { EditorPanel } from './ui/editor-panel';
 import { Icon } from './ui/icon';
 import { RevealActive } from './ui/reveal-active';
 import { TemplateStage } from './ui/template-stage';
+import { TextProperties } from './properties/text-properties';
 
 @Component({
   selector: 'app-editor',
-  imports: [EditorPanel, Icon, RevealActive, TemplateStage],
+  imports: [EditorPanel, Icon, RevealActive, TemplateStage, TextProperties],
   providers: [EditorStore],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
@@ -17,6 +18,9 @@ import { TemplateStage } from './ui/template-stage';
 export class Editor {
   protected readonly store = inject(EditorStore);
   protected readonly template = this.store.template;
+  constructor() {
+    this.store.initializeExample();
+  }
   protected layerName(layer: Layer): string {
     if (layer.type === 'text')
       return layer.text.trim().replace(/\s+/g, ' ').slice(0, 50) || 'Empty text';

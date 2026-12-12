@@ -1,0 +1,125 @@
+<section>
+  <h3>Content</h3>
+  <label
+    ><span>Text</span
+    ><textarea
+      aria-label="Text"
+      [value]="layer().text"
+      (focus)="begin('Edit text')"
+      (input)="text($event)"
+      (blur)="finish()"
+    ></textarea>
+  </label>
+</section>
+<section>
+  <h3>Position &amp; size</h3>
+  <div class="grid">
+    <app-number-field
+      label="X"
+      [value]="layer().x"
+      (started)="begin('Move text')"
+      (edited)="update({ x: $event })"
+      (finished)="finish()"
+    />
+    <app-number-field
+      label="Y"
+      [value]="layer().y"
+      (started)="begin('Move text')"
+      (edited)="update({ y: $event })"
+      (finished)="finish()"
+    />
+    <app-number-field
+      label="Width"
+      [value]="layer().width"
+      [min]="1"
+      (started)="begin('Resize text')"
+      (edited)="update({ width: $event })"
+      (finished)="finish()"
+    />
+  </div>
+</section>
+<section>
+  <h3>Typography</h3>
+  <div class="font-grid">
+    <label
+      ><span>Font family</span
+      ><select aria-label="Font family" (change)="font($event)">
+        @for (font of fonts; track font) {
+          <option [value]="font" [selected]="font === layer().fontFamily">{{ font }}</option>
+        }
+      </select></label
+    >
+    <app-number-field
+      label="Font size"
+      [value]="layer().fontSize"
+      [min]="8"
+      [max]="120"
+      (started)="begin('Change font size')"
+      (edited)="update({ fontSize: $event })"
+      (finished)="finish()"
+    />
+  </div>
+  <div class="buttons" role="group" aria-label="Text style">
+    <button
+      aria-label="Bold"
+      [attr.aria-pressed]="layer().fontWeight === 'bold'"
+      (click)="update({ fontWeight: layer().fontWeight === 'bold' ? 'normal' : 'bold' })"
+    >
+      <b>B</b>
+    </button>
+    <button
+      aria-label="Italic"
+      [attr.aria-pressed]="layer().fontStyle === 'italic'"
+      (click)="update({ fontStyle: layer().fontStyle === 'italic' ? 'normal' : 'italic' })"
+    >
+      <i>I</i>
+    </button>
+    <button
+      aria-label="Underline"
+      [attr.aria-pressed]="layer().textDecoration === 'underline'"
+      (click)="
+        update({ textDecoration: layer().textDecoration === 'underline' ? 'none' : 'underline' })
+      "
+    >
+      <u>U</u>
+    </button>
+    <button
+      aria-label="Strikethrough"
+      [attr.aria-pressed]="layer().textDecoration === 'line-through'"
+      (click)="
+        update({
+          textDecoration: layer().textDecoration === 'line-through' ? 'none' : 'line-through',
+        })
+      "
+    >
+      <s>S</s>
+    </button>
+  </div>
+</section>
+<section>
+  <h3>Color</h3>
+  <div class="color-row">
+    <input
+      type="color"
+      aria-label="Text color"
+      [value]="layer().color"
+      (focus)="begin('Change text color')"
+      (input)="color($event)"
+      (blur)="finish()"
+    /><span>{{ layer().color }}</span>
+  </div>
+</section>
+<section>
+  <h3>Alignment</h3>
+  <div class="buttons alignment" role="group" aria-label="Text alignment">
+    @for (alignment of alignments; track alignment) {
+      <button
+        [attr.aria-label]="alignment + ' align'"
+        [attr.aria-pressed]="layer().textAlign === alignment"
+        (click)="update({ textAlign: alignment })"
+      >
+        {{ alignment }}
+      </button>
+    }
+  </div>
+</section>

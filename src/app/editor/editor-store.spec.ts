@@ -136,3 +136,24 @@ describe('Editor history', () => {
     expect(store.canRedo()).toBe(false);
   });
 });
+
+describe('Example document', () => {
+  it('starts with one history entry and restores a modified example after clearing', () => {
+    const store = new EditorStore();
+    store.initializeExample();
+    expect(store.history().map((entry) => entry.label)).toEqual(['Open example']);
+    expect(store.template().components).toHaveLength(4);
+    expect(store.selectedLayer()).toMatchObject({ id: 'example-title', text: 'Amalfi' });
+    store.updateText('example-title', { text: 'A different coast' });
+    const modified = store.template();
+    store.newBlank();
+    expect(store.selectedId()).toBeNull();
+    const entries = store.history();
+    store.newBlank();
+    expect(store.history()).toBe(entries);
+    store.undo();
+    expect(store.template()).toBe(modified);
+    store.redo();
+    expect(store.template().components).toEqual([]);
+  });
+});
