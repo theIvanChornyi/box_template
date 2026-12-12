@@ -26,6 +26,10 @@ export interface HistoryEntry {
   readonly label: string;
   readonly template: TemplateState;
 }
+export interface HistorySnapshot {
+  readonly entries: readonly HistoryEntry[];
+  readonly position: number;
+}
 interface Edit {
   readonly label: string;
   readonly template: TemplateState;
@@ -58,8 +62,17 @@ export class EditorStore {
     selectedId: null,
   });
   readonly isEditing = computed(() => this.state().edit !== null);
+  readonly hasUncommittedChange = computed(
+    () =>
+      this.state().edit !== null &&
+      !equalDocuments(this.template(), this.history()[this.historyPosition()].template),
+  );
   readonly history = computed(() => this.state().entries);
   readonly historyPosition = computed(() => this.state().position);
+  readonly historySnapshot = computed<HistorySnapshot>(() => ({
+    entries: this.history(),
+    position: this.historyPosition(),
+  }));
   readonly currentEntryId = computed(() => this.history()[this.historyPosition()].id);
   readonly template = computed(
     () => this.state().edit?.template ?? this.history()[this.historyPosition()].template,
@@ -96,6 +109,16 @@ export class EditorStore {
       position: 0,
       edit: null,
       selectedId: 'example-title',
+    });
+  }
+  restore(snapshot: HistorySnapshot): void {
+    this.nextEntryId = snapshot.entries.reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
+    this.revision.update((value) => value + 1);
+    this.state.set({
+      entries: snapshot.entries,
+      position: snapshot.position,
+      edit: null,
+      selectedId: null,
     });
   }
   newBlank(): void {

@@ -94,6 +94,12 @@ button:disabled {
   color: var(--muted);
   white-space: nowrap;
 }
+.loading-editor {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
 .status-dot {
   height: 5px;
   width: 5px;

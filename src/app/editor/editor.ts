@@ -8,11 +8,12 @@ import { TemplateStage } from './ui/template-stage';
 import { ImageProperties } from './properties/image-properties';
 import { ImageSource } from './images/image-source';
 import { TextProperties } from './properties/text-properties';
+import { HistoryPersistence } from './persistence/history-persistence';
 
 @Component({
   selector: 'app-editor',
   imports: [EditorPanel, Icon, RevealActive, TemplateStage, TextProperties, ImageProperties],
-  providers: [EditorStore, ImageSource],
+  providers: [EditorStore, ImageSource, HistoryPersistence],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
   host: { '(document:keydown)': 'onKeydown($event)' },
@@ -20,8 +21,9 @@ import { TextProperties } from './properties/text-properties';
 export class Editor {
   protected readonly store = inject(EditorStore);
   protected readonly template = this.store.template;
+  protected readonly persistence = inject(HistoryPersistence);
   constructor() {
-    this.store.initializeExample();
+    void this.persistence.initialize();
   }
   protected layerName(layer: Layer): string {
     if (layer.type === 'text')

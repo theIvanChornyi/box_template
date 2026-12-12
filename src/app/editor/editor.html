@@ -1,155 +1,186 @@
-<main class="editor" aria-label="HTML template editor">
-  <header class="toolbar glass" aria-label="Editor toolbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"><app-icon name="layers" /></span>
-      <h1>Template Editor</h1>
-    </div>
-    <div class="toolbar-divider" aria-hidden="true"></div>
-    <div class="toolbar-group">
-      <button
-        class="icon-button"
-        [disabled]="!store.canUndo()"
-        (click)="store.undo()"
-        aria-label="Undo"
-        title="Undo (⌘Z / Ctrl+Z)"
-      >
-        <app-icon name="undo" />
-      </button>
-      <button
-        class="icon-button"
-        [disabled]="!store.canRedo()"
-        (click)="store.redo()"
-        aria-label="Redo"
-        title="Redo (⇧⌘Z / Ctrl+Shift+Z)"
-      >
-        <app-icon name="redo" />
-      </button>
-    </div>
-    <div class="toolbar-group insert-actions">
-      <button (click)="store.add('image')"><app-icon name="image" />Add image</button>
-      <button (click)="store.add('text')"><app-icon name="text" />Add text</button>
-      <button [disabled]="!template().components.length" (click)="store.newBlank()">
-        <app-icon name="file" />New blank
-      </button>
-    </div>
-    <div class="toolbar-end">
-      <span class="build-status"
-        ><span class="status-dot" aria-hidden="true"></span>Session only</span
-      >
-      <button class="primary" disabled><app-icon name="download" />Export JSON</button>
-    </div>
-  </header>
-  <div class="workspace">
-    <aside class="left-panels" aria-label="Document panels">
-      <app-editor-panel heading="Layers" icon="layers" [hint]="store.layers().length + ' layers'">
-        <div class="layer-list">
-          @for (layer of store.layers(); track layer.id; let index = $index) {
-            <div
-              class="layer-row"
-              [class.active]="store.selectedId() === layer.id"
-              [appRevealActive]="store.selectedId() === layer.id"
-            >
-              <button
-                class="layer-select"
-                [attr.aria-pressed]="store.selectedId() === layer.id"
-                [attr.title]="layerName(layer)"
-                (click)="store.select(layer.id)"
-              >
-                <app-icon [name]="layer.type" /><span>{{ layerName(layer) }}</span>
-              </button>
-              <div class="row-actions">
-                <button
-                  class="small-button"
-                  [disabled]="index === 0"
-                  (click)="store.move(layer.id, 'up')"
-                  [attr.aria-label]="'Move up ' + layerName(layer)"
-                  title="Move up"
-                >
-                  ↑
-                </button>
-                <button
-                  class="small-button"
-                  [disabled]="index === store.layers().length - 1"
-                  (click)="store.move(layer.id, 'down')"
-                  [attr.aria-label]="'Move down ' + layerName(layer)"
-                  title="Move down"
-                >
-                  ↓
-                </button>
-                <button
-                  class="small-button delete"
-                  (click)="store.remove(layer.id)"
-                  [attr.aria-label]="'Delete ' + layerName(layer)"
-                  title="Delete layer"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-          } @empty {
-            <div class="empty-state">
-              <span class="empty-icon"><app-icon name="layers" /></span>
-              <h3>Your composition starts here</h3>
-              <p>Add an image or text to begin.</p>
-            </div>
-          }
-        </div>
-      </app-editor-panel>
-      <app-editor-panel
-        heading="History"
-        icon="history"
-        [hint]="store.history().length - 1 + ' changes'"
-      >
-        <ol class="history-list">
-          @for (entry of store.history(); track entry.id; let index = $index) {
-            <li [appRevealActive]="entry.id === store.currentEntryId()">
-              <button
-                class="history-entry"
-                [class.current]="entry.id === store.currentEntryId()"
-                [class.future]="index > store.historyPosition()"
-                [attr.aria-current]="entry.id === store.currentEntryId() ? 'step' : null"
-                (click)="store.jumpTo(entry.id)"
-              >
-                <span class="history-dot" aria-hidden="true"></span><span>{{ entry.label }}</span>
-                @if (entry.id === store.currentEntryId()) {
-                  <span class="current-mark" aria-hidden="true">✓</span>
-                }
-              </button>
-            </li>
-          }
-        </ol>
-      </app-editor-panel>
-    </aside>
-    <section class="stage" aria-label="Template workspace">
-      <app-template-stage
-        [template]="template()"
-        [selected]="store.selectedLayer()"
-        (selectLayer)="store.select($event)"
-      />
-    </section>
-    <aside class="properties" aria-label="Inspector">
-      <app-editor-panel heading="Properties" [hint]="store.selectedLayer()?.type ?? 'No selection'">
-        @if (store.selectedLayer(); as layer) {
-          <div class="selection-summary">
-            @if (layer.type === 'text') {
-              @for (textLayer of [layer]; track textLayer.id) {
-                <app-text-properties [layer]="textLayer" />
+@if (persistence.ready()) {
+  <main class="editor" aria-label="HTML template editor">
+    <header class="toolbar glass" aria-label="Editor toolbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><app-icon name="layers" /></span>
+        <h1>Template Editor</h1>
+      </div>
+      <div class="toolbar-divider" aria-hidden="true"></div>
+      <div class="toolbar-group">
+        <button
+          class="icon-button"
+          [disabled]="!store.canUndo()"
+          (click)="store.undo()"
+          aria-label="Undo"
+          title="Undo (⌘Z / Ctrl+Z)"
+        >
+          <app-icon name="undo" />
+        </button>
+        <button
+          class="icon-button"
+          [disabled]="!store.canRedo()"
+          (click)="store.redo()"
+          aria-label="Redo"
+          title="Redo (⇧⌘Z / Ctrl+Shift+Z)"
+        >
+          <app-icon name="redo" />
+        </button>
+      </div>
+      <div class="toolbar-group insert-actions">
+        <button (click)="store.add('image')"><app-icon name="image" />Add image</button>
+        <button (click)="store.add('text')"><app-icon name="text" />Add text</button>
+        <button [disabled]="!template().components.length" (click)="store.newBlank()">
+          <app-icon name="file" />New blank
+        </button>
+      </div>
+      <div class="toolbar-end">
+        <span class="build-status" role="status" aria-live="polite" [title]="persistence.error()"
+          ><span class="status-dot" aria-hidden="true"></span>
+          @if (persistence.status() === 'saved' && store.hasUncommittedChange()) {
+            Editing…
+          } @else {
+            @switch (persistence.status()) {
+              @case ('saving') {
+                Saving…
               }
-            } @else {
-              @for (imageLayer of [layer]; track imageLayer.id) {
-                <app-image-properties [layer]="imageLayer" />
+              @case ('saved') {
+                Saved locally
+              }
+              @case ('error') {
+                Changes not saved
+              }
+              @case ('unavailable') {
+                History unavailable · changes not saved
+              }
+              @default {
+                Loading…
               }
             }
-            <button class="delete-layer" (click)="store.remove(layer.id)">Delete layer</button>
-          </div>
-        } @else {
-          <div class="empty-state inspector-empty">
-            <span class="empty-icon"><app-icon name="cursor" /></span>
-            <h3>Make it your own</h3>
-            <p>Select a layer to adjust its position, size and appearance.</p>
-          </div>
+          }
+        </span>
+        @if (persistence.status() === 'error' || persistence.status() === 'unavailable') {
+          <button (click)="persistence.retry()" [title]="persistence.error()">Retry</button>
         }
-      </app-editor-panel>
-    </aside>
-  </div>
-</main>
+        <button class="primary" disabled><app-icon name="download" />Export JSON</button>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="left-panels" aria-label="Document panels">
+        <app-editor-panel heading="Layers" icon="layers" [hint]="store.layers().length + ' layers'">
+          <div class="layer-list">
+            @for (layer of store.layers(); track layer.id; let index = $index) {
+              <div
+                class="layer-row"
+                [class.active]="store.selectedId() === layer.id"
+                [appRevealActive]="store.selectedId() === layer.id"
+              >
+                <button
+                  class="layer-select"
+                  [attr.aria-pressed]="store.selectedId() === layer.id"
+                  [attr.title]="layerName(layer)"
+                  (click)="store.select(layer.id)"
+                >
+                  <app-icon [name]="layer.type" /><span>{{ layerName(layer) }}</span>
+                </button>
+                <div class="row-actions">
+                  <button
+                    class="small-button"
+                    [disabled]="index === 0"
+                    (click)="store.move(layer.id, 'up')"
+                    [attr.aria-label]="'Move up ' + layerName(layer)"
+                    title="Move up"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    class="small-button"
+                    [disabled]="index === store.layers().length - 1"
+                    (click)="store.move(layer.id, 'down')"
+                    [attr.aria-label]="'Move down ' + layerName(layer)"
+                    title="Move down"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    class="small-button delete"
+                    (click)="store.remove(layer.id)"
+                    [attr.aria-label]="'Delete ' + layerName(layer)"
+                    title="Delete layer"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-state">
+                <span class="empty-icon"><app-icon name="layers" /></span>
+                <h3>Your composition starts here</h3>
+                <p>Add an image or text to begin.</p>
+              </div>
+            }
+          </div>
+        </app-editor-panel>
+        <app-editor-panel
+          heading="History"
+          icon="history"
+          [hint]="store.history().length - 1 + ' changes'"
+        >
+          <ol class="history-list">
+            @for (entry of store.history(); track entry.id; let index = $index) {
+              <li [appRevealActive]="entry.id === store.currentEntryId()">
+                <button
+                  class="history-entry"
+                  [class.current]="entry.id === store.currentEntryId()"
+                  [class.future]="index > store.historyPosition()"
+                  [attr.aria-current]="entry.id === store.currentEntryId() ? 'step' : null"
+                  (click)="store.jumpTo(entry.id)"
+                >
+                  <span class="history-dot" aria-hidden="true"></span><span>{{ entry.label }}</span>
+                  @if (entry.id === store.currentEntryId()) {
+                    <span class="current-mark" aria-hidden="true">✓</span>
+                  }
+                </button>
+              </li>
+            }
+          </ol>
+        </app-editor-panel>
+      </aside>
+      <section class="stage" aria-label="Template workspace">
+        <app-template-stage
+          [template]="template()"
+          [selected]="store.selectedLayer()"
+          (selectLayer)="store.select($event)"
+        />
+      </section>
+      <aside class="properties" aria-label="Inspector">
+        <app-editor-panel
+          heading="Properties"
+          [hint]="store.selectedLayer()?.type ?? 'No selection'"
+        >
+          @if (store.selectedLayer(); as layer) {
+            <div class="selection-summary">
+              @if (layer.type === 'text') {
+                @for (textLayer of [layer]; track textLayer.id) {
+                  <app-text-properties [layer]="textLayer" />
+                }
+              } @else {
+                @for (imageLayer of [layer]; track imageLayer.id) {
+                  <app-image-properties [layer]="imageLayer" />
+                }
+              }
+              <button class="delete-layer" (click)="store.remove(layer.id)">Delete layer</button>
+            </div>
+          } @else {
+            <div class="empty-state inspector-empty">
+              <span class="empty-icon"><app-icon name="cursor" /></span>
+              <h3>Make it your own</h3>
+              <p>Select a layer to adjust its position, size and appearance.</p>
+            </div>
+          }
+        </app-editor-panel>
+      </aside>
+    </div>
+  </main>
+} @else {
+  <main class="editor loading-editor" role="status">Loading saved history…</main>
+}
