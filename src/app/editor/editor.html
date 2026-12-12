@@ -48,14 +48,14 @@
       <div class="stage-content">
         <div class="stage-label">
           <span>Template</span
-          ><span>{{ template.container.width }} × {{ template.container.height }} px</span>
+          ><span>{{ template().container.width }} × {{ template().container.height }} px</span>
         </div>
         <div
           class="template"
           role="img"
           aria-label="Empty template, 300 by 600 pixels"
-          [style.width.px]="template.container.width"
-          [style.height.px]="template.container.height"
+          [style.width.px]="template().container.width"
+          [style.height.px]="template().container.height"
         ></div>
         <p class="stage-caption">Live preview</p>
       </div>

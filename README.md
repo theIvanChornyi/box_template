@@ -1,6 +1,6 @@
 # HTML Template Editor
 
-An Angular editor for fixed-size HTML templates. This repository currently contains **P1, the application shell**. Editing, history, persistence and export are planned and are not yet implemented. Toolbar actions are disabled until their implementation lands.
+An Angular editor for fixed-size HTML templates. P1 (the application shell) and P2 (typed layers, pure operations and the editor state service) are implemented. UI editing, history, persistence and export are planned. Toolbar actions are disabled until their implementation lands.
 
 ## Setup
 
@@ -29,7 +29,8 @@ pnpm build
 - `src/app/app.ts` hosts the editor.
 - `src/app/editor/editor.*` defines the floating toolbar, two stacked document panels, the template workspace and the inspector.
 - `src/app/editor/ui/` contains the shared panel and typed SVG icon components.
-- `src/app/editor/model/template-state.ts` provides the initial serializable document. The editor owns this document for P1. P2 introduces layer types and the state service.
+- `src/app/editor/model/template-state.ts` defines the serializable document and image/text layer types. Pure immutable operations live in `layer-operations.ts`.
+- `src/app/editor/editor-store.ts` owns the document and selection, with read-only computed signals for the current layer and reverse layer list. Each editor receives its own service instance.
 - `src/styles.css` defines the neutral background, glass surfaces and shared visual tokens.
 - `docs/` contains the specification, architecture, development prompts, UI concepts and acceptance scenarios. The text specifications take precedence over illustrative screenshots.
 

@@ -1,0 +1,126 @@
+import { FONT_FAMILIES, ImagePatch, Layer, TemplateState, TextPatch } from './template-state';
+
+const finite = (value: number) => Number.isFinite(value);
+const range = (value: number, min: number, max = Infinity) =>
+  finite(value) && value >= min && value <= max;
+
+export function isValidLayer(layer: Layer): boolean {
+  if (!layer.id.trim() || !finite(layer.x) || !finite(layer.y) || !range(layer.width, 1))
+    return false;
+  if (layer.type === 'image') {
+    return (
+      typeof layer.src === 'string' &&
+      typeof layer.keepAspectRatio === 'boolean' &&
+      range(layer.height, 1) &&
+      range(layer.rotate, -360, 360) &&
+      range(layer.opacity, 0, 1) &&
+      ['none', 'fade-in'].includes(layer.animation.type) &&
+      Number.isInteger(layer.animation.duration) &&
+      range(layer.animation.duration, 0) &&
+      Number.isInteger(layer.animation.delay) &&
+      range(layer.animation.delay, 0)
+    );
+  }
+  return (
+    typeof layer.text === 'string' &&
+    range(layer.fontSize, 8, 120) &&
+    FONT_FAMILIES.includes(layer.fontFamily) &&
+    ['normal', 'bold'].includes(layer.fontWeight) &&
+    ['normal', 'italic'].includes(layer.fontStyle) &&
+    ['none', 'underline', 'line-through'].includes(layer.textDecoration) &&
+    /^#[\da-f]{6}$/i.test(layer.color) &&
+    ['left', 'center', 'right'].includes(layer.textAlign)
+  );
+}
+
+function replaceLayer(state: TemplateState, next: Layer): TemplateState {
+  const current = state.components.find((layer) => layer.id === next.id);
+  if (!current || !isValidLayer(next)) return state;
+  const unchanged = Object.keys(next).every((key) => {
+    const field = key as keyof Layer;
+    if (key === 'animation' && current.type === 'image' && next.type === 'image') {
+      return (
+        current.animation.type === next.animation.type &&
+        current.animation.duration === next.animation.duration &&
+        current.animation.delay === next.animation.delay
+      );
+    }
+    return current[field] === next[field];
+  });
+  if (unchanged) return state;
+  return {
+    ...state,
+    components: state.components.map((layer) => (layer.id === next.id ? next : layer)),
+  };
+}
+
+export function addLayer(state: TemplateState, layer: Layer): TemplateState {
+  if (!isValidLayer(layer) || state.components.some((item) => item.id === layer.id)) return state;
+  return { ...state, components: [...state.components, layer] };
+}
+
+export function removeLayer(state: TemplateState, id: string): TemplateState {
+  if (!state.components.some((layer) => layer.id === id)) return state;
+  return { ...state, components: state.components.filter((layer) => layer.id !== id) };
+}
+
+export function moveLayer(
+  state: TemplateState,
+  id: string,
+  direction: 'up' | 'down',
+): TemplateState {
+  const index = state.components.findIndex((layer) => layer.id === id);
+  const target = index + (direction === 'up' ? 1 : -1);
+  if (index < 0 || target < 0 || target >= state.components.length) return state;
+  const components = [...state.components];
+  [components[index], components[target]] = [components[target], components[index]];
+  return { ...state, components };
+}
+
+/** Only declared editable fields may be changed, including at runtime. */
+function acceptsPatch(layer: Layer, patch: ImagePatch | TextPatch): boolean {
+  return Object.keys(patch).every(
+    (key) => key !== 'id' && key !== 'type' && Object.hasOwn(layer, key),
+  );
+}
+
+export function updateText(state: TemplateState, id: string, patch: TextPatch): TemplateState {
+  const layer = state.components.find((layer) => layer.id === id);
+  if (layer?.type !== 'text' || !acceptsPatch(layer, patch)) return state;
+  return replaceLayer(state, { ...layer, ...patch });
+}
+
+/** Size changes use resizeImage so aspect-ratio constraints have a single implementation. */
+export function updateImage(
+  state: TemplateState,
+  id: string,
+  patch: Omit<ImagePatch, 'width' | 'height'>,
+): TemplateState {
+  const layer = state.components.find((layer) => layer.id === id);
+  if (
+    layer?.type !== 'image' ||
+    !acceptsPatch(layer, patch) ||
+    Object.hasOwn(patch, 'width') ||
+    Object.hasOwn(patch, 'height')
+  )
+    return state;
+  return replaceLayer(state, { ...layer, ...patch });
+}
+
+export function resizeImage(
+  state: TemplateState,
+  id: string,
+  dimension: 'width' | 'height',
+  value: number,
+): TemplateState {
+  const layer = state.components.find((layer) => layer.id === id);
+  if (layer?.type !== 'image' || !range(value, 1)) return state;
+  let width = dimension === 'width' ? value : layer.width;
+  let height = dimension === 'height' ? value : layer.height;
+  if (layer.keepAspectRatio) {
+    const scale = Math.max(value / layer[dimension], 1 / layer.width, 1 / layer.height);
+    width = layer.width * scale;
+    height = layer.height * scale;
+  }
+  return replaceLayer(state, { ...layer, width, height });
+}
