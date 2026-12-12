@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #202733;
+  background: #edf0f3;
+  --ink: #202733;
+  --muted: #657183;
+  --line: #33415512;
+  --accent: #1555e8;
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #8794a666 transparent;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: radial-gradient(ellipse at 15% 10%, #f9fafb, transparent 60%), #edf0f3;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+.glass {
+  background: #ffffffbf;
+  border: 1px solid #ffffffeb;
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 8px 28px -12px #26374b23,
+    0 2px 6px #26374b05;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@supports not (backdrop-filter: blur(20px)) {
+  .glass {
+    background: #f9fafb;
+  }
+}

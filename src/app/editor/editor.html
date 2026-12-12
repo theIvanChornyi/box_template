@@ -1,0 +1,73 @@
+<main class="editor" aria-label="HTML template editor">
+  <header class="toolbar glass" aria-label="Editor toolbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><app-icon name="layers" /></span>
+      <h1>Template Editor</h1>
+    </div>
+    <div class="toolbar-divider" aria-hidden="true"></div>
+    <div class="toolbar-group">
+      <button class="icon-button" disabled aria-label="Undo" title="Undo (coming soon)">
+        <app-icon name="undo" />
+      </button>
+      <button class="icon-button" disabled aria-label="Redo" title="Redo (coming soon)">
+        <app-icon name="redo" />
+      </button>
+    </div>
+    <div class="toolbar-group insert-actions">
+      <button disabled><app-icon name="image" />Add image</button>
+      <button disabled><app-icon name="text" />Add text</button>
+      <button disabled><app-icon name="file" />New blank</button>
+    </div>
+    <div class="toolbar-end">
+      <span class="build-status"
+        ><span class="status-dot" aria-hidden="true"></span>Editor setup</span
+      >
+      <button class="primary" disabled><app-icon name="download" />Export JSON</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="left-panels" aria-label="Document panels">
+      <app-editor-panel heading="Layers" icon="layers" hint="0 layers">
+        <div class="empty-state">
+          <span class="empty-icon"><app-icon name="layers" /></span>
+          <h3>Your composition starts here</h3>
+          <p>Add images and text to build your template. Each element will appear as a layer.</p>
+          <span class="empty-note">Layer tools are coming next</span>
+        </div>
+      </app-editor-panel>
+      <app-editor-panel heading="History" icon="history" hint="0 changes">
+        <div class="empty-state">
+          <span class="empty-icon"><app-icon name="history" /></span>
+          <h3>Room to experiment</h3>
+          <p>Your changes will appear here, so you can return to an earlier step.</p>
+          <span class="empty-note">No changes yet</span>
+        </div>
+      </app-editor-panel>
+    </aside>
+    <section class="stage" aria-label="Template workspace">
+      <div class="stage-content">
+        <div class="stage-label">
+          <span>Template</span
+          ><span>{{ template.container.width }} × {{ template.container.height }} px</span>
+        </div>
+        <div
+          class="template"
+          role="img"
+          aria-label="Empty template, 300 by 600 pixels"
+          [style.width.px]="template.container.width"
+          [style.height.px]="template.container.height"
+        ></div>
+        <p class="stage-caption">Live preview</p>
+      </div>
+    </section>
+    <aside class="properties" aria-label="Inspector">
+      <app-editor-panel heading="Properties" hint="No selection">
+        <div class="empty-state inspector-empty">
+          <span class="empty-icon"><app-icon name="cursor" /></span>
+          <h3>Make it your own</h3>
+          <p>Select a layer to adjust its position, size and appearance.</p>
+        </div>
+      </app-editor-panel>
+    </aside>
+  </div>
+</main>

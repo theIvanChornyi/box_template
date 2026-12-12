@@ -1,0 +1,13 @@
+packages:
+  - '.'
+
+# The wasm fallback currently resolves alpha emnapi peers outside its declared range.
+overrides:
+  '@emnapi/core': 1.11.3
+  '@emnapi/runtime': 1.11.3
+
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
