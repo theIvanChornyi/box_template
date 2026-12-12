@@ -1,4 +1,5 @@
 import { FONT_FAMILIES, ImagePatch, Layer, TemplateState, TextPatch } from './template-state';
+import { ImageGeometry, resizeImageDimension } from './image-geometry';
 
 const finite = (value: number) => Number.isFinite(value);
 const range = (value: number, min: number, max = Infinity) =>
@@ -122,14 +123,18 @@ export function resizeImage(
 ): TemplateState {
   const layer = state.components.find((layer) => layer.id === id);
   if (layer?.type !== 'image' || !range(value, 1)) return state;
-  let width = dimension === 'width' ? value : layer.width;
-  let height = dimension === 'height' ? value : layer.height;
-  if (layer.keepAspectRatio) {
-    const scale = Math.max(value / layer[dimension], 1 / layer.width, 1 / layer.height);
-    width = layer.width * scale;
-    height = layer.height * scale;
-  }
-  return replaceLayer(state, { ...layer, width, height });
+  const size = resizeImageDimension(layer, dimension, value);
+  return replaceLayer(state, { ...layer, ...size });
+}
+
+export function setImageGeometry(
+  state: TemplateState,
+  id: string,
+  geometry: ImageGeometry,
+): TemplateState {
+  const layer = state.components.find((item) => item.id === id);
+  if (layer?.type !== 'image') return state;
+  return replaceLayer(state, { ...layer, ...geometry });
 }
 
 /** Apply a decoded source atomically, using the current width and lock setting. */

@@ -34,6 +34,7 @@
   display: block;
   cursor: pointer;
   user-select: none;
+  touch-action: none;
 }
 .text-layer {
   white-space: pre-wrap;
@@ -46,6 +47,38 @@
   pointer-events: none;
   outline: 1px solid var(--accent);
   transform-origin: center;
+}
+.resize-handle {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  pointer-events: auto;
+  touch-action: none;
+}
+.resize-handle.nw {
+  left: -6px;
+  top: -6px;
+  cursor: nwse-resize;
+}
+.resize-handle.ne {
+  right: -6px;
+  top: -6px;
+  cursor: nesw-resize;
+}
+.resize-handle.se {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+}
+.resize-handle.sw {
+  left: -6px;
+  bottom: -6px;
+  cursor: nesw-resize;
 }
 .stage-caption {
   text-align: center;

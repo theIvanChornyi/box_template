@@ -6,6 +6,7 @@ import {
   moveLayer,
   removeLayer,
   resizeImage,
+  setImageGeometry,
   replaceImageSource,
   updateImage,
   updateText,
@@ -18,6 +19,7 @@ import {
   TemplateState,
   TextPatch,
 } from './model/template-state';
+import { ImageGeometry } from './model/image-geometry';
 
 export interface HistoryEntry {
   readonly id: number;
@@ -131,6 +133,9 @@ export class EditorStore {
   }
   resizeImage(id: string, dimension: 'width' | 'height', value: number): void {
     this.apply('Resize image', (state) => resizeImage(state, id, dimension, value));
+  }
+  setImageGeometry(id: string, geometry: ImageGeometry): void {
+    this.apply('Resize image', (state) => setImageGeometry(state, id, geometry));
   }
 
   replaceImageSource(id: string, src: string, width: number, height: number): void {

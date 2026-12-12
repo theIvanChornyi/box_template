@@ -3,7 +3,14 @@
     <span>Template</span
     ><span>{{ template().container.width }} × {{ template().container.height }} px</span>
   </div>
-  <div class="stage-paper" (click)="selectLayer.emit(null)">
+  <div
+    class="stage-paper"
+    (click)="selectLayer.emit(null)"
+    (pointermove)="move($event)"
+    (pointerup)="end($event)"
+    (pointercancel)="cancel($event)"
+    (lostpointercapture)="lostCapture($event)"
+  >
     <div
       #content
       class="template"
@@ -27,6 +34,7 @@
             [style.opacity]="layer.opacity"
             [appImageFade]="layer.animation"
             [baseOpacity]="layer.opacity"
+            (pointerdown)="startMove(layer, $event)"
             (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
           />
         } @else {
@@ -44,6 +52,7 @@
             [style.color]="layer.color"
             [style.text-align]="layer.textAlign"
             [textContent]="layer.text"
+            (pointerdown)="startMove(layer, $event)"
             (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
           ></div>
         }
@@ -52,13 +61,24 @@
     @if (selected(); as layer) {
       <div
         class="selection-frame"
-        aria-hidden="true"
         [style.left.px]="layer.x"
         [style.top.px]="layer.y"
         [style.width.px]="layer.width"
         [style.height.px]="layer.type === 'image' ? layer.height : frameHeight()"
         [style.transform]="layer.type === 'image' ? 'rotate(' + layer.rotate + 'deg)' : 'none'"
-      ></div>
+      >
+        @if (layer.type === 'image') {
+          @for (corner of corners; track corner) {
+            <button
+              type="button"
+              [class]="'resize-handle ' + corner"
+              [attr.aria-label]="'Resize ' + corner"
+              (pointerdown)="startResize(layer, corner, $event)"
+              (click)="$event.stopPropagation()"
+            ></button>
+          }
+        }
+      </div>
     }
   </div>
   <p class="stage-caption">Live preview</p>
