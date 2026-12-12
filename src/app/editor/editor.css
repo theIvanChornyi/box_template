@@ -125,38 +125,6 @@ button:disabled {
   background-image: radial-gradient(#a6afb84a 0.65px, transparent 0.65px);
   background-size: 16px 16px;
 }
-.stage-content {
-  width: max-content;
-  margin: 0 auto;
-  padding: 0 16px 12px;
-}
-.stage-label {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 20px;
-  margin-bottom: 8px;
-}
-.stage-label span:first-child {
-  font-weight: 600;
-  color: #687385;
-}
-.template {
-  position: relative;
-  overflow: hidden;
-  flex: none;
-  background: white;
-  box-shadow:
-    0 4px 10px #2734440a,
-    0 20px 36px -16px #2734442e;
-}
-.stage-caption {
-  text-align: center;
-  color: var(--muted);
-  font-size: 10px;
-  margin: 12px 0 0;
-}
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -217,4 +185,114 @@ p {
     margin-top: 12px;
     height: calc(100% - 68px);
   }
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+button:not(:disabled):hover {
+  background: #e7edf8;
+}
+.layer-list {
+  display: grid;
+  gap: 6px;
+}
+.layer-row {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  padding: 2px;
+}
+.layer-row.active {
+  background: #e8f0ff;
+  color: var(--accent);
+}
+.layer-select {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 4px;
+}
+.layer-select span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row-actions {
+  display: flex;
+  gap: 1px;
+}
+.small-button {
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  border-radius: 6px;
+}
+.delete:hover {
+  color: #b42318;
+}
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.history-entry {
+  width: 100%;
+  justify-content: start;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  padding: 8px;
+  height: 36px;
+}
+.history-entry.current {
+  color: var(--accent);
+  background: #e8f0ff;
+}
+.history-entry.future {
+  color: var(--muted);
+}
+.history-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.current .history-dot {
+  background: currentColor;
+}
+.current-mark {
+  margin-left: auto;
+}
+.selection-summary {
+  padding: 12px 0;
+}
+.selection-summary h3 {
+  overflow-wrap: anywhere;
+}
+.selection-summary dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-size: 12px;
+  gap: 12px;
+  margin: 24px 0;
+}
+.selection-summary dt {
+  color: var(--muted);
+}
+.selection-summary dd {
+  margin: 0;
+}
+.delete-layer {
+  margin-top: 24px;
+  width: 100%;
+  color: #b42318;
 }

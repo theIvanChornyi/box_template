@@ -1,0 +1,55 @@
+:host {
+  display: block;
+}
+.stage-content {
+  width: max-content;
+  margin: 0 auto;
+  padding: 0 16px 12px;
+}
+.stage-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 20px;
+  margin-bottom: 8px;
+}
+.stage-label span:first-child {
+  font-weight: 600;
+}
+.stage-paper {
+  position: relative;
+  width: max-content;
+}
+.template {
+  position: relative;
+  overflow: hidden;
+  background: white;
+  box-shadow:
+    0 4px 10px #2734440a,
+    0 20px 36px -16px #2734442e;
+}
+.layer {
+  position: absolute;
+  display: block;
+  cursor: pointer;
+  user-select: none;
+}
+.text-layer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1lh;
+  line-height: 1.2;
+}
+.selection-frame {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px solid var(--accent);
+  transform-origin: center;
+}
+.stage-caption {
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+  margin: 12px 0 0;
+}

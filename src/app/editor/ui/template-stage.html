@@ -1,0 +1,64 @@
+<div class="stage-content">
+  <div class="stage-label">
+    <span>Template</span
+    ><span>{{ template().container.width }} × {{ template().container.height }} px</span>
+  </div>
+  <div class="stage-paper" (click)="selectLayer.emit(null)">
+    <div
+      #content
+      class="template"
+      aria-label="Template preview"
+      [style.width.px]="template().container.width"
+      [style.height.px]="template().container.height"
+    >
+      @for (layer of template().components; track layer.id) {
+        @if (layer.type === 'image') {
+          <img
+            class="layer"
+            [attr.data-layer-id]="layer.id"
+            [src]="layer.src"
+            alt="Image layer"
+            draggable="false"
+            [style.left.px]="layer.x"
+            [style.top.px]="layer.y"
+            [style.width.px]="layer.width"
+            [style.height.px]="layer.height"
+            [style.transform]="'rotate(' + layer.rotate + 'deg)'"
+            [style.opacity]="layer.opacity"
+            (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
+          />
+        } @else {
+          <div
+            class="layer text-layer"
+            [attr.data-layer-id]="layer.id"
+            [style.left.px]="layer.x"
+            [style.top.px]="layer.y"
+            [style.width.px]="layer.width"
+            [style.font-size.px]="layer.fontSize"
+            [style.font-family]="layer.fontFamily"
+            [style.font-weight]="layer.fontWeight"
+            [style.font-style]="layer.fontStyle"
+            [style.text-decoration]="layer.textDecoration"
+            [style.color]="layer.color"
+            [style.text-align]="layer.textAlign"
+            (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
+          >
+            {{ layer.text }}
+          </div>
+        }
+      }
+    </div>
+    @if (selected(); as layer) {
+      <div
+        class="selection-frame"
+        aria-hidden="true"
+        [style.left.px]="layer.x"
+        [style.top.px]="layer.y"
+        [style.width.px]="layer.width"
+        [style.height.px]="layer.type === 'image' ? layer.height : frameHeight()"
+        [style.transform]="layer.type === 'image' ? 'rotate(' + layer.rotate + 'deg)' : 'none'"
+      ></div>
+    }
+  </div>
+  <p class="stage-caption">Live preview</p>
+</div>

@@ -33,21 +33,28 @@ export function isValidLayer(layer: Layer): boolean {
   );
 }
 
+export function layersEqual(a: Layer, b: Layer): boolean {
+  if (a.id !== b.id || a.type !== b.type) return false;
+  return (
+    a === b ||
+    Object.keys(b).every((key) => {
+      const field = key as keyof Layer;
+      if (key === 'animation' && a.type === 'image' && b.type === 'image') {
+        return (
+          a.animation.type === b.animation.type &&
+          a.animation.duration === b.animation.duration &&
+          a.animation.delay === b.animation.delay
+        );
+      }
+      return a[field] === b[field];
+    })
+  );
+}
+
 function replaceLayer(state: TemplateState, next: Layer): TemplateState {
   const current = state.components.find((layer) => layer.id === next.id);
   if (!current || !isValidLayer(next)) return state;
-  const unchanged = Object.keys(next).every((key) => {
-    const field = key as keyof Layer;
-    if (key === 'animation' && current.type === 'image' && next.type === 'image') {
-      return (
-        current.animation.type === next.animation.type &&
-        current.animation.duration === next.animation.duration &&
-        current.animation.delay === next.animation.delay
-      );
-    }
-    return current[field] === next[field];
-  });
-  if (unchanged) return state;
+  if (layersEqual(current, next)) return state;
   return {
     ...state,
     components: state.components.map((layer) => (layer.id === next.id ? next : layer)),

@@ -1,6 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import {
   addLayer,
+  layersEqual,
   moveLayer,
   removeLayer,
   resizeImage,
@@ -16,24 +17,63 @@ import {
   TextPatch,
 } from './model/template-state';
 
-interface EditorState {
+export interface HistoryEntry {
+  readonly id: number;
+  readonly label: string;
   readonly template: TemplateState;
+}
+interface Edit {
+  readonly label: string;
+  readonly template: TemplateState;
+}
+interface EditorState {
+  readonly entries: readonly HistoryEntry[];
+  readonly position: number;
+  readonly edit: Edit | null;
   readonly selectedId: string | null;
 }
 
-/** Provided by Editor, so each editor instance owns its document. */
+function equalDocuments(a: TemplateState, b: TemplateState): boolean {
+  return (
+    a === b ||
+    (a.components.length === b.components.length &&
+      a.components.every((layer, i) => layersEqual(layer, b.components[i])))
+  );
+}
+
+/** One instance per editor. Only completed actions become history entries. */
 @Injectable()
 export class EditorStore {
+  private nextEntryId = 1;
   private readonly state = signal<EditorState>({
-    template: createEmptyTemplate(),
+    entries: [{ id: 0, label: 'Empty template', template: createEmptyTemplate() }],
+    position: 0,
+    edit: null,
     selectedId: null,
   });
-  readonly template = computed(() => this.state().template);
+  readonly history = computed(() => this.state().entries);
+  readonly historyPosition = computed(() => this.state().position);
+  readonly currentEntryId = computed(() => this.history()[this.historyPosition()].id);
+  readonly template = computed(
+    () => this.state().edit?.template ?? this.history()[this.historyPosition()].template,
+  );
   readonly selectedId = computed(() => this.state().selectedId);
   readonly selectedLayer = computed(
     () => this.template().components.find((layer) => layer.id === this.selectedId()) ?? null,
   );
   readonly layers = computed(() => [...this.template().components].reverse());
+  readonly canUndo = computed(
+    () =>
+      this.state().position > 0 ||
+      (this.state().edit !== null &&
+        !equalDocuments(this.template(), this.history()[this.historyPosition()].template)),
+  );
+  readonly canRedo = computed(
+    () =>
+      this.state().position < this.history().length - 1 &&
+      (this.state().edit === null ||
+        equalDocuments(this.template(), this.history()[this.historyPosition()].template)),
+  );
   readonly canMoveUp = computed(() => {
     const index = this.selectedIndex();
     return index >= 0 && index < this.template().components.length - 1;
@@ -41,41 +81,95 @@ export class EditorStore {
   readonly canMoveDown = computed(() => this.selectedIndex() > 0);
 
   add(type: 'image' | 'text'): void {
+    this.commitEdit();
     const id = crypto.randomUUID();
-    const layer = type === 'image' ? createImageLayer(id) : createTextLayer(id);
-    this.state.update((state) => ({ template: addLayer(state.template, layer), selectedId: id }));
+    this.apply(type === 'image' ? 'Add image' : 'Add text', (state) =>
+      addLayer(state, type === 'image' ? createImageLayer(id) : createTextLayer(id)),
+    );
+    this.select(id);
   }
   select(id: string | null): void {
     if (id !== null && !this.template().components.some((layer) => layer.id === id)) return;
-    this.state.update((state) => (state.selectedId === id ? state : { ...state, selectedId: id }));
+    if (id === this.selectedId()) return;
+    this.commitEdit();
+    this.state.update((state) => ({ ...state, selectedId: id }));
   }
   remove(id: string): void {
-    this.apply((state) => removeLayer(state, id));
+    this.command('Delete layer', (state) => removeLayer(state, id));
   }
   move(id: string, direction: 'up' | 'down'): void {
-    this.apply((state) => moveLayer(state, id, direction));
+    this.command(direction === 'up' ? 'Move layer up' : 'Move layer down', (state) =>
+      moveLayer(state, id, direction),
+    );
   }
   updateText(id: string, patch: TextPatch): void {
-    this.apply((state) => updateText(state, id, patch));
+    this.apply('Edit text', (state) => updateText(state, id, patch));
   }
   updateImage(id: string, patch: Omit<ImagePatch, 'width' | 'height'>): void {
-    this.apply((state) => updateImage(state, id, patch));
+    this.apply('Edit image', (state) => updateImage(state, id, patch));
   }
   resizeImage(id: string, dimension: 'width' | 'height', value: number): void {
-    this.apply((state) => resizeImage(state, id, dimension, value));
+    this.apply('Resize image', (state) => resizeImage(state, id, dimension, value));
   }
 
+  beginEdit(label: string): void {
+    this.commitEdit();
+    this.state.update((state) => ({ ...state, edit: { label, template: this.template() } }));
+  }
+  commitEdit(): void {
+    const edit = this.state().edit;
+    if (!edit) return;
+    this.state.update((state) => ({ ...state, edit: null }));
+    this.record(edit.label, edit.template);
+  }
+  cancelEdit(): void {
+    this.state.update((state) => this.withValidSelection({ ...state, edit: null }));
+  }
+  undo(): void {
+    this.commitEdit();
+    this.navigate(this.state().position - 1);
+  }
+  redo(): void {
+    this.commitEdit();
+    this.navigate(this.state().position + 1);
+  }
+  jumpTo(entryId: number): void {
+    this.commitEdit();
+    this.navigate(this.history().findIndex((entry) => entry.id === entryId));
+  }
+  private navigate(position: number): void {
+    if (position < 0 || position >= this.history().length) return;
+    this.state.update((state) => this.withValidSelection({ ...state, position }));
+  }
   private selectedIndex(): number {
     return this.template().components.findIndex((layer) => layer.id === this.selectedId());
   }
-  private apply(operation: (state: TemplateState) => TemplateState): void {
+  private withValidSelection(state: EditorState): EditorState {
+    const template = state.edit?.template ?? state.entries[state.position].template;
+    return template.components.some((layer) => layer.id === state.selectedId)
+      ? state
+      : { ...state, selectedId: null };
+  }
+  private command(label: string, operation: (state: TemplateState) => TemplateState): void {
+    this.commitEdit();
+    this.apply(label, operation);
+  }
+  private apply(label: string, operation: (state: TemplateState) => TemplateState): void {
+    const template = operation(this.template());
+    if (template === this.template()) return;
+    const edit = this.state().edit;
+    if (edit)
+      this.state.update((state) =>
+        this.withValidSelection({ ...state, edit: { ...edit, template } }),
+      );
+    else this.record(label, template);
+  }
+  private record(label: string, template: TemplateState): void {
+    if (equalDocuments(template, this.history()[this.historyPosition()].template)) return;
+    const entry: HistoryEntry = { id: this.nextEntryId++, label, template };
     this.state.update((state) => {
-      const template = operation(state.template);
-      if (template === state.template) return state;
-      const selectedId = template.components.some((layer) => layer.id === state.selectedId)
-        ? state.selectedId
-        : null;
-      return { template, selectedId };
+      const entries = [...state.entries.slice(0, state.position + 1), entry];
+      return this.withValidSelection({ ...state, entries, position: entries.length - 1 });
     });
   }
 }
