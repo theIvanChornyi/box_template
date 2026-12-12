@@ -64,4 +64,14 @@ export class ImageProperties {
   protected inputUrl(event: Event): void {
     this.urlDraft.set((event.target as HTMLInputElement).value);
   }
+  protected animationType(event: Event): void {
+    const type = (event.target as HTMLSelectElement).value;
+    if (type === 'none' || type === 'fade-in') {
+      this.update({ animation: { ...this.layer().animation, type } });
+    }
+  }
+  protected animationTime(key: 'duration' | 'delay', value: number): void {
+    if (!Number.isInteger(value)) return;
+    this.update({ animation: { ...this.layer().animation, [key]: value } });
+  }
 }

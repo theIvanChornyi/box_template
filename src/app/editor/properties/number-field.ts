@@ -14,6 +14,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
         [attr.aria-label]="label()"
         [attr.aria-invalid]="error() ? 'true' : null"
         [attr.aria-describedby]="error() ? errorId : null"
+        [disabled]="disabled()"
         (focus)="begin()"
         (input)="change($event)"
         (blur)="finish()"
@@ -32,6 +33,8 @@ export class NumberField {
   readonly unit = input('px');
   readonly min = input(-Infinity);
   readonly max = input(Infinity);
+  readonly integer = input(false);
+  readonly disabled = input(false);
   readonly edited = output<number>();
   readonly started = output<void>();
   readonly finished = output<void>();
@@ -72,6 +75,7 @@ export class NumberField {
       valid:
         /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text.trim()) &&
         Number.isFinite(value) &&
+        (!this.integer() || Number.isInteger(value)) &&
         value >= this.min() &&
         value <= this.max(),
       value,

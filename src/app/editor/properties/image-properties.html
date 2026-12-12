@@ -104,3 +104,37 @@
     />
   </label>
 </section>
+<section>
+  <h3>Animation</h3>
+  <label
+    ><span>Effect</span
+    ><select aria-label="Animation effect" (change)="animationType($event)">
+      <option value="none" [selected]="layer().animation.type === 'none'">None</option>
+      <option value="fade-in" [selected]="layer().animation.type === 'fade-in'">Fade in</option>
+    </select></label
+  >
+  <div class="grid two-columns animation-times">
+    <app-number-field
+      label="Duration"
+      unit="ms"
+      [value]="layer().animation.duration"
+      [min]="0"
+      [integer]="true"
+      [disabled]="layer().animation.type === 'none'"
+      (started)="store.beginEdit('Change animation duration')"
+      (edited)="animationTime('duration', $event)"
+      (finished)="store.commitEdit()"
+    />
+    <app-number-field
+      label="Delay"
+      unit="ms"
+      [value]="layer().animation.delay"
+      [min]="0"
+      [integer]="true"
+      [disabled]="layer().animation.type === 'none'"
+      (started)="store.beginEdit('Change animation delay')"
+      (edited)="animationTime('delay', $event)"
+      (finished)="store.commitEdit()"
+    />
+  </div>
+</section>

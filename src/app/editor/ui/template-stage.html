@@ -25,6 +25,8 @@
             [style.height.px]="layer.height"
             [style.transform]="'rotate(' + layer.rotate + 'deg)'"
             [style.opacity]="layer.opacity"
+            [appImageFade]="layer.animation"
+            [baseOpacity]="layer.opacity"
             (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
           />
         } @else {

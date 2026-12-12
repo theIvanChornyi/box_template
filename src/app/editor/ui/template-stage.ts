@@ -8,9 +8,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { Layer, TemplateState } from '../model/template-state';
+import { ImageFade } from './image-fade';
 
 @Component({
   selector: 'app-template-stage',
+  imports: [ImageFade],
   templateUrl: './template-stage.html',
   styleUrl: './template-stage.css',
 })
