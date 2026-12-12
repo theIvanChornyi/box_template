@@ -5,6 +5,8 @@ import { Editor } from '../editor';
 import { EditorStore, HistorySnapshot } from '../editor-store';
 import { HistoryPersistence } from './history-persistence';
 import { HISTORY_REPOSITORY, HistoryRepository } from './history-repository';
+import { TEMPLATE_BACKUP, TemplateBackup } from './template-backup';
+import { TemplateState } from '../model/template-state';
 
 class ControlledRepository implements HistoryRepository {
   readResult: Promise<HistorySnapshot | null> = Promise.resolve(null);
@@ -27,6 +29,20 @@ class ControlledRepository implements HistoryRepository {
     return Promise.resolve();
   }
 }
+class ControlledBackup implements TemplateBackup {
+  value: TemplateState | null = null;
+  failWrite = false;
+  reads = 0;
+  readonly writes: TemplateState[] = [];
+  read(): TemplateState | null {
+    this.reads++;
+    return this.value;
+  }
+  write(template: TemplateState): void {
+    if (this.failWrite) throw new Error('Quota exceeded');
+    this.writes.push(template);
+  }
+}
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -39,9 +55,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function setup(repository: ControlledRepository) {
+async function setup(repository: ControlledRepository, backup = new ControlledBackup()) {
   TestBed.configureTestingModule({
-    providers: [{ provide: HISTORY_REPOSITORY, useValue: repository }],
+    providers: [
+      { provide: HISTORY_REPOSITORY, useValue: repository },
+      { provide: TEMPLATE_BACKUP, useValue: backup },
+    ],
   });
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
@@ -50,18 +69,24 @@ async function setup(repository: ControlledRepository) {
     fixture,
     store: editor.injector.get(EditorStore),
     persistence: editor.injector.get(HistoryPersistence),
+    backup,
   };
 }
 
 describe('History persistence queue', () => {
   it('writes completed actions in order and marks only the latest transaction saved', async () => {
     const repository = new ControlledRepository();
-    const { fixture, store, persistence } = await setup(repository);
+    const { fixture, store, persistence, backup } = await setup(repository);
     expect(repository.writes).toHaveLength(1);
     expect(persistence.status()).toBe('saving');
     repository.writes[0].resolve();
     await fixture.whenStable();
     expect(persistence.status()).toBe('saved');
+    expect(backup.writes).toHaveLength(1);
+    store.select('example-coast');
+    await fixture.whenStable();
+    expect(repository.writes).toHaveLength(1);
+    expect(backup.writes).toHaveLength(1);
 
     store.beginEdit('Change title');
     store.updateText('example-title', { text: 'New' });
@@ -141,5 +166,68 @@ describe('History persistence queue', () => {
     expect(repository.writes).toHaveLength(2);
     expect(repository.positions).toEqual([0]);
     expect(persistence.status()).toBe('saved');
+  });
+
+  it('prefers a valid journal and keeps it saved when the backup write fails', async () => {
+    const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.initializeExample();
+    repository.readResult = Promise.resolve(original.historySnapshot());
+    const backup = new ControlledBackup();
+    backup.failWrite = true;
+    const { fixture, store, persistence } = await setup(repository, backup);
+    expect(backup.reads).toBe(0);
+    expect(persistence.status()).toBe('saved');
+    store.newBlank();
+    await fixture.whenStable();
+    repository.writes[0].resolve();
+    await fixture.whenStable();
+    expect(persistence.status()).toBe('saved');
+    expect(persistence.backupError()).toContain('Quota');
+    expect(backup.writes).toHaveLength(0);
+  });
+
+  it('offers a valid backup after read failure and restores only its document', async () => {
+    const repository = new ControlledRepository();
+    repository.readResult = Promise.reject(new Error('Invalid journal'));
+    const previous = new EditorStore();
+    previous.initializeExample();
+    previous.updateText('example-title', { text: 'Recovered title' });
+    const backup = new ControlledBackup();
+    backup.value = previous.template();
+    const { fixture, store, persistence } = await setup(repository, backup);
+    expect(persistence.status()).toBe('unavailable');
+    expect(persistence.backupAvailable()).toBe(true);
+    expect(repository.writes).toHaveLength(0);
+    persistence.restoreBackup();
+    await fixture.whenStable();
+    expect(store.history()).toHaveLength(1);
+    expect(store.template().components[1]).toMatchObject({ text: 'Recovered title' });
+    expect(repository.writes).toHaveLength(1);
+    repository.writes[0].resolve();
+    await fixture.whenStable();
+    expect(persistence.status()).toBe('saved');
+    expect(persistence.recoveredFromBackup()).toBe(true);
+    expect(backup.writes.at(-1)).toBe(store.template());
+  });
+
+  it('does not replace new in-memory edits with an older backup', async () => {
+    const repository = new ControlledRepository();
+    repository.readResult = Promise.reject(new Error('Invalid journal'));
+    const backup = new ControlledBackup();
+    backup.value = new EditorStore().template();
+    const { fixture, store, persistence } = await setup(repository, backup);
+    expect(persistence.canRestoreBackup()).toBe(true);
+    store.beginEdit('Edit title');
+    store.updateText('example-title', { text: 'In progress' });
+    expect(persistence.canRestoreBackup()).toBe(false);
+    store.cancelEdit();
+    expect(persistence.canRestoreBackup()).toBe(true);
+    store.newBlank();
+    await fixture.whenStable();
+    expect(persistence.canRestoreBackup()).toBe(false);
+    persistence.restoreBackup();
+    expect(store.template().components).toHaveLength(0);
+    expect(repository.writes).toHaveLength(0);
   });
 });

@@ -44,7 +44,11 @@
                 Saving…
               }
               @case ('saved') {
-                Saved locally
+                @if (persistence.recoveredFromBackup()) {
+                  Saved document · history reset
+                } @else {
+                  Saved locally
+                }
               }
               @case ('error') {
                 Changes not saved
@@ -61,7 +65,18 @@
         @if (persistence.status() === 'error' || persistence.status() === 'unavailable') {
           <button (click)="persistence.retry()" [title]="persistence.error()">Retry</button>
         }
-        <button class="primary" disabled><app-icon name="download" />Export JSON</button>
+        @if (persistence.canRestoreBackup() && persistence.status() === 'unavailable') {
+          <button (click)="persistence.restoreBackup()">Restore backup</button>
+        }
+        @if (
+          persistence.backupError() &&
+          (persistence.status() === 'saved' || persistence.status() === 'unavailable')
+        ) {
+          <span class="build-status" [title]="persistence.backupError()">Backup unavailable</span>
+        }
+        <button class="primary" (click)="exportJson()">
+          <app-icon name="download" />Export JSON
+        </button>
       </div>
     </header>
     <div class="workspace">

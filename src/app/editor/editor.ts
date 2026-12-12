@@ -9,6 +9,7 @@ import { ImageProperties } from './properties/image-properties';
 import { ImageSource } from './images/image-source';
 import { TextProperties } from './properties/text-properties';
 import { HistoryPersistence } from './persistence/history-persistence';
+import { exportTemplate } from './persistence/export-template';
 
 @Component({
   selector: 'app-editor',
@@ -24,6 +25,9 @@ export class Editor {
   protected readonly persistence = inject(HistoryPersistence);
   constructor() {
     void this.persistence.initialize();
+  }
+  protected exportJson(): void {
+    exportTemplate(this.template());
   }
   protected layerName(layer: Layer): string {
     if (layer.type === 'text')

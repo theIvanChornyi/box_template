@@ -107,6 +107,11 @@ function decodeTemplate(value: unknown, assets: Map<string, string>): TemplateSt
   return { schemaVersion: 1, container: { width: 300, height: 600 }, components };
 }
 
+/** Validate a standalone template without accepting IndexedDB-only asset references. */
+export function validateTemplateState(value: unknown): TemplateState {
+  return decodeTemplate(value, new Map());
+}
+
 function decodeJournal(value: unknown, assetRows: unknown): HistorySnapshot | null {
   if (value === undefined) return null;
   if (

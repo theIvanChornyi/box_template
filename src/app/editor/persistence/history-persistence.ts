@@ -1,6 +1,8 @@
-import { effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { EditorStore, HistoryEntry, HistorySnapshot } from '../editor-store';
 import { HISTORY_REPOSITORY } from './history-repository';
+import { TEMPLATE_BACKUP } from './template-backup';
+import { TemplateState } from '../model/template-state';
 
 export type SaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unavailable';
 
@@ -9,9 +11,19 @@ export type SaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unavailable
 export class HistoryPersistence {
   private readonly store = inject(EditorStore);
   private readonly repository = inject(HISTORY_REPOSITORY);
+  private readonly backup = inject(TEMPLATE_BACKUP);
   readonly ready = signal(false);
   readonly status = signal<SaveStatus>('loading');
   readonly error = signal('');
+  readonly backupError = signal('');
+  readonly backupAvailable = signal(false);
+  readonly canRestoreBackup = computed(
+    () =>
+      this.backupAvailable() &&
+      this.fallbackEntries === this.store.history() &&
+      !this.store.hasUncommittedChange(),
+  );
+  readonly recoveredFromBackup = signal(false);
   private readonly canWrite = signal(false);
   private initialized = false;
   private writing = false;
@@ -20,6 +32,7 @@ export class HistoryPersistence {
   private observed: HistorySnapshot | null = null;
   private persistedEntries: readonly HistoryEntry[] | null = null;
   private fallbackEntries: HistorySnapshot['entries'] | null = null;
+  private backupCandidate: TemplateState | null = null;
 
   constructor() {
     effect(() => {
@@ -43,7 +56,7 @@ export class HistoryPersistence {
 
   async retry(): Promise<void> {
     if (this.status() === 'unavailable') {
-      if (this.fallbackEntries !== this.store.history()) {
+      if (this.fallbackEntries !== this.store.history() || this.store.hasUncommittedChange()) {
         this.error.set(
           'Saved history cannot be loaded after new edits. Current work remains in memory.',
         );
@@ -59,6 +72,20 @@ export class HistoryPersistence {
     }
   }
 
+  restoreBackup(): void {
+    const template = this.backupCandidate;
+    if (!template || this.status() !== 'unavailable' || !this.canRestoreBackup()) return;
+    this.store.restore({ entries: [{ id: 0, label: 'Restore backup', template }], position: 0 });
+    this.backupCandidate = null;
+    this.backupAvailable.set(false);
+    this.fallbackEntries = null;
+    this.persistedEntries = null;
+    this.recoveredFromBackup.set(true);
+    this.observed = this.store.historySnapshot();
+    this.canWrite.set(true);
+    this.enqueue(this.store.historySnapshot());
+  }
+
   private async readInitial(): Promise<void> {
     try {
       const snapshot = await this.repository.read();
@@ -67,6 +94,10 @@ export class HistoryPersistence {
       this.observed = this.store.historySnapshot();
       this.persistedEntries = snapshot?.entries ?? null;
       this.fallbackEntries = null;
+      this.backupCandidate = null;
+      this.backupAvailable.set(false);
+      this.recoveredFromBackup.set(false);
+      this.backupError.set('');
       this.error.set('');
       this.status.set(snapshot ? 'saved' : 'saving');
       this.ready.set(true);
@@ -79,6 +110,19 @@ export class HistoryPersistence {
       this.error.set(error instanceof Error ? error.message : 'Saved history could not be read.');
       this.status.set('unavailable');
       this.ready.set(true);
+      try {
+        this.backupCandidate = this.backup.read();
+        this.backupAvailable.set(this.backupCandidate !== null);
+        this.backupError.set('');
+      } catch (backupError: unknown) {
+        this.backupCandidate = null;
+        this.backupAvailable.set(false);
+        this.backupError.set(
+          backupError instanceof Error
+            ? backupError.message
+            : 'The local backup could not be read.',
+        );
+      }
     }
   }
 
@@ -110,6 +154,14 @@ export class HistoryPersistence {
           return;
         }
         this.persistedEntries = snapshot.entries;
+        try {
+          this.backup.write(snapshot.entries[snapshot.position].template);
+          this.backupError.set('');
+        } catch (error: unknown) {
+          this.backupError.set(
+            error instanceof Error ? error.message : 'The local backup could not be saved.',
+          );
+        }
         if (version === this.latestVersion && !this.pending) this.status.set('saved');
       }
     } finally {

@@ -1,6 +1,6 @@
 # HTML Template Editor
 
-An Angular editor for fixed-size HTML templates. P1–P8h are implemented, including the example document (P3b). The editor opens with a four-layer Amalfi illustration. Add images and text, select and reorder layers, edit all text properties, clear the document with New blank, undo/redo actions and navigate history. Drag either layer type with center and edge snapping guides, and resize images with four corner handles. Images also support linked dimensions, position, rotation, opacity, HTTP(S) URLs, local PNG/JPEG/WebP files and live fade-in animation. Completed history steps and the current position survive a reload through IndexedDB. Export and the optional localStorage backup are upcoming. Export JSON remains disabled.
+An Angular editor for fixed-size HTML templates. P1–P8 are implemented, including the example document (P3b). The editor opens with a four-layer Amalfi illustration. Add images and text, select and reorder layers, edit all text properties, clear the document with New blank, undo/redo actions and navigate history. Drag either layer type with center and edge snapping guides, and resize images with four corner handles. Images also support linked dimensions, position, rotation, opacity, HTTP(S) URLs, local PNG/JPEG/WebP files and live fade-in animation. Completed history steps and the current position survive a reload through IndexedDB. Export JSON downloads the current document, and localStorage keeps a separate document-only backup.
 
 ## Setup
 
@@ -34,6 +34,7 @@ pnpm build
 - `src/app/editor/properties/` contains image/text inspectors and a reusable numeric field with a local draft, validation and edit boundaries.
 - `src/app/editor/images/` decodes and reads sources locally, manages cancellable requests per layer and ignores stale results. Source changes wait for an active field edit to finish.
 - `src/app/editor/persistence/` validates and restores the IndexedDB journal, stores image data by SHA-256 key, and serializes writes of completed steps. One transaction updates the journal, position and referenced assets.
+- `src/app/editor/persistence/export-template.ts` downloads the current document as `template.json`. `template-backup.ts` stores only the latest successfully saved document in localStorage.
 - `src/app/editor/model/example-template.ts` builds the example from normal layers. Its original SVG illustration is bundled in `public/images/amalfi.svg`.
 - `src/styles.css` defines the neutral background, glass surfaces and shared visual tokens.
 - `docs/` contains the specification, architecture, development prompts, UI concepts and acceptance scenarios. The text specifications take precedence over illustrative screenshots.
@@ -42,7 +43,7 @@ The preview is a native `div` sized from the document to 300 × 600 CSS pixels w
 
 ## Current verification
 
-There are 47 tests covering layer operations, rotated resize geometry, snapping thresholds, history grouping and persistence, no-op edits, branching, selection, keyboard interactions, image/text properties, fade-in playback, concurrent image requests and the example document. Chrome checks verified native DOM layers, stacking order, selection, Delete, Undo/Redo, history branching and independent overflow. Layout checks cover 1440 × 900 and 1280 × 720. Full editor acceptance remains scheduled in `docs/plan.md`.
+There are 55 tests covering layer operations, rotated resize geometry, snapping thresholds, history grouping and persistence, backup validation, no-op edits, branching, selection, keyboard interactions, image/text properties, fade-in playback, concurrent image requests and the example document. Chrome checks verified native DOM layers, stacking order, selection, Delete, Undo/Redo, history branching and independent overflow. Layout checks cover 1440 × 900 and 1280 × 720. Full editor acceptance remains scheduled in `docs/plan.md`.
 
 Use ⌘Z / Ctrl+Z to undo and ⇧⌘Z / Ctrl+Shift+Z to redo outside editable fields. Delete removes the selected layer. Clicking a History row restores that state. A new action after Undo replaces future actions.
 
@@ -56,6 +57,8 @@ Chrome checks also cover dragging both layer types, pointer release outside the 
 
 Chrome checks cover an edited example and a blank document after reload, a middle history position with Redo, one stored asset across ten image moves, both sources across Undo and reload, and removal of an orphaned asset after branching. Invalid history positions and missing image assets leave the original disk journal untouched. A failed storage read opens a memory-only editor with a visible warning and Retry. A failed write keeps the current session editable and can be retried. “Saved locally” appears after the latest transaction completes. An active field edit is saved when that edit finishes.
 
+Chrome checks cover the downloaded JSON for an empty template and a document with an uploaded PNG. The file contains layers in bottom-to-top order and no editor state. Export still works if IndexedDB is blocked; temporary blob URLs are revoked. After a successful IndexedDB write, localStorage receives the current document. A valid IndexedDB journal always wins over a stale backup. If history cannot be read, Restore backup explicitly replaces the in-memory example with one backup document and begins a new one-step history. Invalid backups remain untouched. A backup write failure does not change a successful IndexedDB status.
+
 Image loading errors preserve the last working source. Replacing a source keeps the current width and derives height from its natural ratio while aspect lock is enabled. With the lock disabled both dimensions are retained. Width may increase to keep height at least 1 px for a very wide source. Uploaded files become data URLs in the document and stay in the browser. External image URLs are fetched by the browser.
 
-Next milestone is P8 (JSON export and optional localStorage backup). AI-assisted layout is deferred until the main editor is complete.
+Next milestone is P9 (full acceptance and UI fixes). AI-assisted layout is deferred until the main editor is complete.
