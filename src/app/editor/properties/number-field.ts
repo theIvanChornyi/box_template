@@ -4,7 +4,9 @@ import { Component, computed, input, output, signal } from '@angular/core';
   selector: 'app-number-field',
   template: `
     <label
-      ><span>{{ label() }} <small>px</small></span>
+      ><span
+        >{{ label() }} <small>{{ unit() }}</small></span
+      >
       <input
         type="text"
         inputmode="decimal"
@@ -27,6 +29,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 export class NumberField {
   readonly label = input.required<string>();
   readonly value = input.required<number>();
+  readonly unit = input('px');
   readonly min = input(-Infinity);
   readonly max = input(Infinity);
   readonly edited = output<number>();
@@ -40,9 +43,9 @@ export class NumberField {
     if (text === null) return '';
     if (!this.parse(text).valid)
       return Number.isFinite(this.min()) && Number.isFinite(this.max())
-        ? `Enter ${this.min()}–${this.max()} px`
+        ? `Enter ${this.min()}–${this.max()} ${this.unit()}`
         : Number.isFinite(this.min())
-          ? `Enter at least ${this.min()} px`
+          ? `Enter at least ${this.min()} ${this.unit()}`
           : 'Enter a valid number';
     return '';
   });

@@ -1,0 +1,87 @@
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { App } from '../../app';
+import { Editor } from '../editor';
+import { EditorStore } from '../editor-store';
+
+beforeEach(() =>
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  ),
+);
+afterEach(() => vi.unstubAllGlobals());
+
+async function setup() {
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
+  store.select('example-coast');
+  await fixture.whenStable();
+  const screen = fixture.nativeElement as HTMLElement;
+  const field = (name: string) => screen.querySelector<HTMLInputElement>(`[aria-label="${name}"]`)!;
+  const input = async (name: string, value: string) => {
+    const node = field(name);
+    node.dispatchEvent(new FocusEvent('focus'));
+    node.value = value;
+    node.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    node.dispatchEvent(new FocusEvent('blur'));
+    await fixture.whenStable();
+  };
+  return { fixture, store, screen, field, input };
+}
+describe('Image properties', () => {
+  it('synchronizes linked sizes, validates rotation and keeps a frame at zero opacity', async () => {
+    const { fixture, store, screen, field, input } = await setup();
+    await input('Width', '150');
+    expect(store.selectedLayer()).toMatchObject({ width: 150, height: 192 });
+    expect(Number(field('Height').value)).toBe(192);
+    const check = screen.querySelector<HTMLInputElement>('[type="checkbox"]')!;
+    check.checked = false;
+    check.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    await input('Height', '1');
+    expect(store.selectedLayer()).toMatchObject({ width: 150, height: 1 });
+    await input('Rotate', '361');
+    expect(field('Rotate').value).toBe('0');
+    await input('Rotate', '-360');
+    expect(store.selectedLayer()).toMatchObject({ rotate: -360 });
+    const opacity = field('Opacity');
+    opacity.dispatchEvent(new FocusEvent('focus'));
+    opacity.value = '0';
+    opacity.dispatchEvent(new Event('input'));
+    opacity.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(store.selectedLayer()).toMatchObject({ opacity: 0 });
+    expect(screen.querySelector('.selection-frame')).toBeTruthy();
+    expect(screen.querySelector<HTMLImageElement>('.template img')?.style.opacity).toBe('0');
+  });
+  it('groups each slider gesture even when focus remains on the slider', async () => {
+    const { fixture, store, field } = await setup();
+    const opacity = field('Opacity');
+    const initial = store.history().length;
+    opacity.dispatchEvent(new FocusEvent('focus'));
+    for (const value of ['60', '40', '20']) {
+      opacity.value = value;
+      opacity.dispatchEvent(new Event('input'));
+    }
+    opacity.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(store.history()).toHaveLength(initial + 1);
+    for (const value of ['50', '75']) {
+      opacity.value = value;
+      opacity.dispatchEvent(new Event('input'));
+    }
+    opacity.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(store.history()).toHaveLength(initial + 2);
+    store.undo();
+    expect(store.selectedLayer()).toMatchObject({ opacity: 0.2 });
+    store.undo();
+    expect(store.selectedLayer()).toMatchObject({ opacity: 1 });
+  });
+});

@@ -131,3 +131,20 @@ export function resizeImage(
   }
   return replaceLayer(state, { ...layer, width, height });
 }
+
+/** Apply a decoded source atomically, using the current width and lock setting. */
+export function replaceImageSource(
+  state: TemplateState,
+  id: string,
+  src: string,
+  naturalWidth: number,
+  naturalHeight: number,
+): TemplateState {
+  const layer = state.components.find((item) => item.id === id);
+  if (layer?.type !== 'image' || !src || !range(naturalWidth, 1) || !range(naturalHeight, 1))
+    return state;
+  const ratio = naturalWidth / naturalHeight;
+  const width = layer.keepAspectRatio ? Math.max(layer.width, ratio) : layer.width;
+  const height = layer.keepAspectRatio ? width / ratio : layer.height;
+  return replaceLayer(state, { ...layer, src, width, height });
+}

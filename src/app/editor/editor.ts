@@ -5,12 +5,14 @@ import { EditorPanel } from './ui/editor-panel';
 import { Icon } from './ui/icon';
 import { RevealActive } from './ui/reveal-active';
 import { TemplateStage } from './ui/template-stage';
+import { ImageProperties } from './properties/image-properties';
+import { ImageSource } from './images/image-source';
 import { TextProperties } from './properties/text-properties';
 
 @Component({
   selector: 'app-editor',
-  imports: [EditorPanel, Icon, RevealActive, TemplateStage, TextProperties],
-  providers: [EditorStore],
+  imports: [EditorPanel, Icon, RevealActive, TemplateStage, TextProperties, ImageProperties],
+  providers: [EditorStore, ImageSource],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
   host: { '(document:keydown)': 'onKeydown($event)' },

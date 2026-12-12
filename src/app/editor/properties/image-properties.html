@@ -1,0 +1,106 @@
+<section>
+  <h3>Source</h3>
+  <label
+    ><span>Image URL</span
+    ><input
+      type="url"
+      aria-label="Image URL"
+      placeholder="https://example.com/image.png"
+      [value]="urlValue()"
+      (input)="inputUrl($event)"
+      (keydown.enter)="loadUrl()"
+  /></label>
+  <div class="buttons">
+    <button (click)="loadUrl()">Load URL</button>
+    <button (click)="upload.click()">Upload image</button>
+    <input
+      #upload
+      type="file"
+      hidden
+      accept="image/png,image/jpeg,image/webp"
+      (change)="file($event)"
+    />
+  </div>
+  @if (sources.status(layer().id); as status) {
+    @if (status.loading) {
+      <p class="source-note" role="status">Loading image…</p>
+    }
+    @if (status.error) {
+      <p class="error" role="alert">{{ status.error }}</p>
+    }
+    @if (!status.loading && !status.error) {
+      <p class="source-note">
+        {{ layer().src.startsWith('data:') ? 'Uploaded image' : 'Current image' }}
+      </p>
+    }
+  }
+</section>
+<section>
+  <h3>Position &amp; size</h3>
+  <div class="grid two-columns">
+    <app-number-field
+      label="X"
+      [value]="layer().x"
+      (started)="store.beginEdit('Move image')"
+      (edited)="update({ x: $event })"
+      (finished)="store.commitEdit()"
+    />
+    <app-number-field
+      label="Y"
+      [value]="layer().y"
+      (started)="store.beginEdit('Move image')"
+      (edited)="update({ y: $event })"
+      (finished)="store.commitEdit()"
+    />
+    <app-number-field
+      label="Width"
+      [value]="layer().width"
+      [min]="1"
+      (started)="store.beginEdit('Resize image')"
+      (edited)="resize('width', $event)"
+      (finished)="store.commitEdit()"
+    />
+    <app-number-field
+      label="Height"
+      [value]="layer().height"
+      [min]="1"
+      (started)="store.beginEdit('Resize image')"
+      (edited)="resize('height', $event)"
+      (finished)="store.commitEdit()"
+    />
+  </div>
+  <label class="checkbox"
+    ><input type="checkbox" [checked]="layer().keepAspectRatio" (change)="keepRatio($event)" />Keep
+    aspect ratio</label
+  >
+</section>
+<section>
+  <h3>Transform &amp; style</h3>
+  <app-number-field
+    label="Rotate"
+    unit="°"
+    [value]="layer().rotate"
+    [min]="-360"
+    [max]="360"
+    (started)="store.beginEdit('Rotate image')"
+    (edited)="update({ rotate: $event })"
+    (finished)="store.commitEdit()"
+  />
+  <label class="opacity-field"
+    ><span
+      >Opacity <small>{{ (layer().opacity * 100).toFixed(0) }}%</small></span
+    >
+    <input
+      type="range"
+      aria-label="Opacity"
+      min="0"
+      max="100"
+      step="1"
+      [value]="layer().opacity * 100"
+      (focus)="beginOpacity()"
+      (input)="opacity($event)"
+      (change)="endOpacity()"
+      (blur)="endOpacity()"
+    />
+  </label>
+</section>

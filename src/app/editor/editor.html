@@ -136,15 +136,9 @@
                 <app-text-properties [layer]="textLayer" />
               }
             } @else {
-              <span class="empty-icon"><app-icon [name]="layer.type" /></span>
-              <h3>{{ layerName(layer) }}</h3>
-              <dl>
-                <dt>Position</dt>
-                <dd>{{ layer.x }}, {{ layer.y }} px</dd>
-                <dt>Width</dt>
-                <dd>{{ layer.width }} px</dd>
-              </dl>
-              <p>Property controls are coming next.</p>
+              @for (imageLayer of [layer]; track imageLayer.id) {
+                <app-image-properties [layer]="imageLayer" />
+              }
             }
             <button class="delete-layer" (click)="store.remove(layer.id)">Delete layer</button>
           </div>

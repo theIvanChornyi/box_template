@@ -6,6 +6,7 @@ import {
   moveLayer,
   removeLayer,
   resizeImage,
+  replaceImageSource,
   updateImage,
   updateText,
 } from './model/layer-operations';
@@ -46,12 +47,15 @@ function equalDocuments(a: TemplateState, b: TemplateState): boolean {
 @Injectable()
 export class EditorStore {
   private nextEntryId = 1;
+  private readonly revision = signal(0);
+  readonly documentRevision = this.revision.asReadonly();
   private readonly state = signal<EditorState>({
     entries: [{ id: 0, label: 'Empty template', template: createEmptyTemplate() }],
     position: 0,
     edit: null,
     selectedId: null,
   });
+  readonly isEditing = computed(() => this.state().edit !== null);
   readonly history = computed(() => this.state().entries);
   readonly historyPosition = computed(() => this.state().position);
   readonly currentEntryId = computed(() => this.history()[this.historyPosition()].id);
@@ -93,6 +97,7 @@ export class EditorStore {
     });
   }
   newBlank(): void {
+    this.revision.update((value) => value + 1);
     this.command('New blank', () => createEmptyTemplate());
   }
 
@@ -128,6 +133,10 @@ export class EditorStore {
     this.apply('Resize image', (state) => resizeImage(state, id, dimension, value));
   }
 
+  replaceImageSource(id: string, src: string, width: number, height: number): void {
+    this.command('Replace image', (state) => replaceImageSource(state, id, src, width, height));
+  }
+
   beginEdit(label: string): void {
     this.commitEdit();
     this.state.update((state) => ({ ...state, edit: { label, template: this.template() } }));
@@ -155,6 +164,7 @@ export class EditorStore {
   }
   private navigate(position: number): void {
     if (position < 0 || position >= this.history().length) return;
+    this.revision.update((value) => value + 1);
     this.state.update((state) => this.withValidSelection({ ...state, position }));
   }
   private selectedIndex(): number {
