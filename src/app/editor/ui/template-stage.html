@@ -23,7 +23,7 @@
           <img
             class="layer"
             [attr.data-layer-id]="layer.id"
-            [src]="layer.src | previewImage"
+            [appPreviewImage]="layer.src"
             alt="Image layer"
             draggable="false"
             [style.left.px]="layer.x"

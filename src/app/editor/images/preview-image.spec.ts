@@ -22,7 +22,7 @@ describe('Preview image URLs', () => {
     expect(url.searchParams.has('dpr')).toBe(false);
   });
 
-  it('leaves uploaded files, signed links and other hosts alone', () => {
+  it('only applies CDN query parameters to unsigned Unsplash links', () => {
     for (const src of [
       'data:image/png;base64,abc',
       'https://images.unsplash.com/photo-2?w=2000&s=signature',

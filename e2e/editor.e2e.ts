@@ -198,6 +198,44 @@ test('requires confirmation before replacing a document and round trips export',
   await expect(page.locator('.text-layer')).toHaveText('Keep until confirmed');
 });
 
+test('uses a smaller PNG preview after upload and reload while exporting the original', async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('NG0913')) warnings.push(message.text().slice(0, 100));
+  });
+  const original = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1170;
+    canvas.height = 2532;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#1555e8';
+    context.fillRect(0, 0, 1170, 1266);
+    return canvas.toDataURL('image/png');
+  });
+  await button(page, 'Add image').click();
+  await page.locator('input[type=file][accept*="image/png"]').setInputFiles({
+    name: 'portrait.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(original.split(',')[1], 'base64'),
+  });
+  const image = page.locator('.template img');
+  const dimensions = () =>
+    image.evaluate((node: HTMLImageElement) => [node.naturalWidth, node.naturalHeight]);
+  await expect.poll(dimensions).toEqual([555, 1200]);
+  await saved(page);
+  await page.reload();
+  await saved(page);
+  await expect.poll(dimensions).toEqual([555, 1200]);
+  const download = page.waitForEvent('download');
+  await button(page, 'Export JSON').click();
+  const path = await (await download).path();
+  const json = JSON.parse(await readFile(path!, 'utf8'));
+  expect(json.components[0].src === original).toBe(true);
+  expect(warnings).toEqual([]);
+});
+
 test('replays both images from a common start with independent delays', async ({ page }) => {
   const replay = button(page, 'Replay all animations');
   const add = page.locator('.toolbar').getByRole('button', { name: 'Add image' });
