@@ -37,15 +37,6 @@ make run
 
 Open <http://127.0.0.1:4200/>. No API key or server configuration is needed.
 
-### Without the Makefile
-
-These commands work from the project root in Terminal, a Linux shell or PowerShell. They still use the project's pnpm lockfile, while `npx` obtains pnpm automatically:
-
-```sh
-npx --yes pnpm@11.25.0 install --frozen-lockfile
-npx --yes pnpm@11.25.0 dev
-```
-
 ## Checks and build
 
 ```sh
