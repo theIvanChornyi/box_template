@@ -61,8 +61,8 @@ Playwright starts its own local server. The scenarios cover signed keyboard inpu
 
 1. Open the editor in a new browser profile. The canvas has no objects; Layers and History have no entries.
 2. Select **Add text**; focus moves to the Text field in Properties and selects the default “New text” so typing replaces it. Select **Add image**; focus moves to Image URL. You can also upload a PNG, JPEG or WebP file there.
-3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. In Layers, use the page buttons to find a layer. Drag the dotted handle to reorder within a page, use the ↑/↓ buttons to move across pages, or click the eye to hide and show a layer. The Properties fields offer exact integer input and visible step buttons.
-4. Use **Undo** and **Redo**, or switch History pages and select a row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`; **Import JSON** opens that file as a new document.
+3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. In Layers, drag the dotted handle to change stacking order, use the ↑/↓ buttons, or click the eye to hide and show a layer. The Properties fields offer exact integer input and visible step buttons.
+4. Use **Undo** and **Redo**, or select any History row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`; **Import JSON** opens that file as a new document.
 
 Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, **Delete** removes the selected layer, and the arrow keys move it by 1 px per key event. Holding an arrow key creates one History step. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture or numeric edit. Otherwise it clears the selection. Clicking empty space inside the banner clears the selection; clicks outside it keep the selection. **New blank** asks before replacing existing work and clears the document and its history after confirmation. Import asks before replacing existing work and also starts a fresh history; an invalid file leaves the current document intact and shows an error.
 
@@ -98,7 +98,7 @@ Modern browsers use Web Locks to allow one saving tab per origin. A second tab d
 
 ## Limits
 
-- This is a desktop layout with a 1080 px minimum width. On shorter viewports, the page scrolls. Layers and History show four rows per page; Properties scrolls inside its panel.
+- This is a desktop layout with a 1080 px minimum width. On shorter viewports, the canvas area scrolls.
 - Data stays in this browser and origin. It is not synchronized across devices; clearing browser storage removes saved history and uploads. Browser storage quotas or failures may prevent saving, with a visible warning.
 - JSON export contains the current document and embedded uploaded images, not history. Import accepts a valid Template Editor `.json` document in the same format as export. File sizes are limited by available browser memory and storage. There is no downloadable HTML file. The live canvas itself uses ordinary HTML elements.
 - External HTTP(S) images depend on the URL remaining available. Uploaded files stay local to the browser.

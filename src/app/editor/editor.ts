@@ -2,11 +2,9 @@ import {
   afterNextRender,
   computed,
   Component,
-  effect,
   inject,
   Injector,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { EditorStore } from './editor-store';
@@ -47,39 +45,8 @@ export class Editor {
   protected readonly draggedLayerId = signal<string | null>(null);
   protected readonly dropTarget = signal<{ id: string; side: 'before' | 'after' } | null>(null);
   private keyboardMoveKey: string | null = null;
-  protected readonly pageSize = 4;
-  protected readonly layerPage = signal(0);
-  protected readonly historyPage = signal(0);
-  protected readonly layerPageCount = computed(() =>
-    Math.max(1, Math.ceil(this.store.layers().length / this.pageSize)),
-  );
-  protected readonly historyPageCount = computed(() =>
-    Math.max(1, Math.ceil(this.store.history().length / this.pageSize)),
-  );
-  protected readonly visibleLayers = computed(() =>
-    this.store
-      .layers()
-      .slice(this.layerPage() * this.pageSize, (this.layerPage() + 1) * this.pageSize),
-  );
-  protected readonly visibleHistory = computed(() =>
-    this.store
-      .history()
-      .slice(this.historyPage() * this.pageSize, (this.historyPage() + 1) * this.pageSize),
-  );
   constructor() {
     void this.persistence.initialize();
-    effect(() => {
-      const id = this.store.selectedId();
-      if (id) {
-        const index = this.store.layers().findIndex((layer) => layer.id === id);
-        if (index >= 0) this.layerPage.set(Math.floor(index / this.pageSize));
-      } else if (untracked(this.layerPage) >= this.layerPageCount()) {
-        this.layerPage.set(this.layerPageCount() - 1);
-      }
-    });
-    effect(() => {
-      this.historyPage.set(Math.floor(this.store.historyPosition() / this.pageSize));
-    });
   }
   protected exportJson(): void {
     exportTemplate(this.template());
