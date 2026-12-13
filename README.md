@@ -49,7 +49,7 @@ On 13 December 2026, `make run`, `make check` and `make build` passed in a clean
 ## Try it
 
 1. Open the editor in a new browser profile. The canvas has no objects; Layers and History have no entries.
-2. Select **Add text**, type a title in Properties, then select **Add image** and upload a PNG, JPEG or WebP file (or load an absolute HTTP(S) image URL).
+2. Select **Add text**; focus moves to the Text field in Properties and selects the default “New text” so typing replaces it. Select **Add image**; focus moves to Image URL. You can also upload a PNG, JPEG or WebP file there.
 3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. In Layers, drag the dotted handle to change stacking order, use the ↑/↓ buttons, or click the eye to hide and show a layer. The Properties fields offer exact integer input and visible step buttons.
 4. Use **Undo** and **Redo**, or select any History row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`; **Import JSON** opens that file as a new document.
 

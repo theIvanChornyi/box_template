@@ -17,6 +17,10 @@ export class TextProperties {
   protected begin(label: string): void {
     this.store.beginEdit(label);
   }
+  protected focusText(event: FocusEvent): void {
+    this.begin('Edit text');
+    if (this.layer().text === 'New text') (event.target as HTMLTextAreaElement).select();
+  }
   protected finish(): void {
     this.store.commitEdit();
   }

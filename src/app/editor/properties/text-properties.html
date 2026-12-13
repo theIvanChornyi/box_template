@@ -5,7 +5,7 @@
     ><textarea
       aria-label="Text"
       [value]="layer().text"
-      (focus)="begin('Edit text')"
+      (focus)="focusText($event)"
       (input)="text($event)"
       (blur)="finish()"
     ></textarea>

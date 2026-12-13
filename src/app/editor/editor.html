@@ -27,8 +27,8 @@
         </button>
       </div>
       <div class="toolbar-group insert-actions">
-        <button (click)="store.add('image')"><app-icon name="image" />Add image</button>
-        <button (click)="store.add('text')"><app-icon name="text" />Add text</button>
+        <button (click)="addLayer('image')"><app-icon name="image" />Add image</button>
+        <button (click)="addLayer('text')"><app-icon name="text" />Add text</button>
         <button
           [disabled]="store.history().length === 1 && !template().components.length"
           (click)="newBlank()"

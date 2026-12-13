@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
 import { EditorStore } from './editor-store';
 import { Layer } from './model/template-state';
 import { EditorPanel } from './ui/editor-panel';
@@ -29,6 +29,8 @@ export class Editor {
   protected readonly template = this.store.template;
   protected readonly persistence = inject(HistoryPersistence);
   protected readonly sources = inject(ImageSource);
+  private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly importError = signal('');
   protected readonly draggedLayerId = signal<string | null>(null);
   protected readonly dropTarget = signal<{ id: string; side: 'before' | 'after' } | null>(null);
@@ -38,6 +40,19 @@ export class Editor {
   }
   protected exportJson(): void {
     exportTemplate(this.template());
+  }
+  protected addLayer(type: 'text' | 'image'): void {
+    this.store.add(type);
+    const id = this.store.selectedId();
+    afterNextRender(
+      () => {
+        if (this.store.selectedId() !== id) return;
+        const selector =
+          type === 'text' ? 'textarea[aria-label="Text"]' : 'input[aria-label="Image URL"]';
+        this.hostElement.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
   protected newBlank(): void {
     this.importError.set('');

@@ -49,6 +49,32 @@ describe('Editor interactions', () => {
     expect(screen.querySelector<HTMLButtonElement>('[aria-label="Undo"]')?.disabled).toBe(true);
     expect(screen.textContent).not.toContain('Saved locally');
   });
+  it('focuses the matching Properties field after adding text or an image', async () => {
+    const { fixture, screen, store } = await setup();
+    const addText = [...screen.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Add text',
+    )!;
+    addText.focus();
+    addText.click();
+    await fixture.whenStable();
+    expect(store.selectedLayer()?.type).toBe('text');
+    const textField = screen.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')!;
+    expect(document.activeElement).toBe(textField);
+    expect(textField.value).toBe('New text');
+    expect(textField.selectionStart).toBe(0);
+    expect(textField.selectionEnd).toBe(textField.value.length);
+    expect(store.history().at(-1)?.label).toBe('Add text');
+
+    const addImage = [...screen.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Add image',
+    )!;
+    addImage.focus();
+    addImage.click();
+    await fixture.whenStable();
+    expect(store.selectedLayer()?.type).toBe('image');
+    expect(document.activeElement).toBe(screen.querySelector('input[aria-label="Image URL"]'));
+    expect(store.history().at(-1)?.label).toBe('Add image');
+  });
   it('adds native layers, selects them, reorders without recreating their DOM and deletes via a row', async () => {
     const { fixture, screen, store } = await setup();
     click(screen, 'Add image');
