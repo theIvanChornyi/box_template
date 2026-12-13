@@ -82,6 +82,67 @@ describe('Editor interactions', () => {
     expect(store.selectedId()).toBeNull();
     expect(screen.querySelector('.selection-frame')).toBeNull();
   });
+  it('reorders Layers by dragging a handle and preserves selection and undo', async () => {
+    const { fixture, screen, store } = await setup();
+    click(screen, 'Add image');
+    const imageId = store.selectedId()!;
+    click(screen, 'Add text');
+    await fixture.whenStable();
+    const textId = store.selectedId();
+    const rows = screen.querySelectorAll<HTMLElement>('.layer-row');
+    const handle = rows[0].querySelector<HTMLElement>('.layer-drag-handle')!;
+    const start = new Event('dragstart', { bubbles: true });
+    Object.defineProperty(start, 'dataTransfer', {
+      value: { effectAllowed: '', setData: vi.fn() },
+    });
+    handle.dispatchEvent(start);
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    Object.defineProperty(over, 'clientY', { value: 1 });
+    rows[1].dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+    expect(store.layers().map((layer) => layer.id)).toEqual([imageId, textId]);
+    expect(store.selectedId()).toBe(textId);
+    expect(screen.querySelectorAll('.layer-drag-handle')).toHaveLength(2);
+    store.undo();
+    expect(store.layers().map((layer) => layer.id)).toEqual([textId, imageId]);
+  });
+  it('hides and restores image and text layers while keeping them in Layers and History', async () => {
+    const { fixture, screen, store } = await setup();
+    click(screen, 'Add image');
+    const imageId = store.selectedId()!;
+    click(screen, 'Add text');
+    const textId = store.selectedId()!;
+    await fixture.whenStable();
+    const hideText = [...screen.querySelectorAll<HTMLButtonElement>('.visibility-button')].find(
+      (button) => button.getAttribute('aria-label') === 'Hide New text',
+    )!;
+    hideText.click();
+    await fixture.whenStable();
+    expect(store.selectedId()).toBe(textId);
+    expect(store.selectedLayer()?.visible).toBe(false);
+    expect(screen.querySelector(`[data-layer-id="${textId}"]`)).toBeNull();
+    expect(screen.querySelector('.selection-frame')).toBeNull();
+    expect(screen.querySelectorAll('.layer-row')).toHaveLength(2);
+    expect(screen.querySelector(`[data-layer-id="${imageId}"]`)).toBeTruthy();
+    expect(store.history().at(-1)?.label).toBe('Toggle layer visibility');
+    store.undo();
+    await fixture.whenStable();
+    expect(screen.querySelector(`[data-layer-id="${textId}"]`)).toBeTruthy();
+    store.redo();
+    await fixture.whenStable();
+    const showText = screen.querySelector<HTMLButtonElement>('[aria-label="Show New text"]')!;
+    showText.click();
+    await fixture.whenStable();
+    expect(screen.querySelector(`[data-layer-id="${textId}"]`)).toBeTruthy();
+    const hideImage = [...screen.querySelectorAll<HTMLButtonElement>('.visibility-button')].find(
+      (button) => button.getAttribute('aria-label')?.startsWith('Hide Image'),
+    )!;
+    hideImage.click();
+    await fixture.whenStable();
+    expect(screen.querySelector(`[data-layer-id="${imageId}"]`)).toBeNull();
+  });
   it('handles Delete and undo shortcuts only outside editable fields and IME input', async () => {
     const { fixture, screen, store } = await setup();
     click(screen, 'Add text');
@@ -104,6 +165,65 @@ describe('Editor interactions', () => {
       new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true }),
     );
     expect(store.template().components).toHaveLength(0);
+  });
+  it('moves selected text and images one pixel with arrow keys and groups a held key', async () => {
+    const { store, screen } = await setup();
+    click(screen, 'Add text');
+    const textId = store.selectedId()!;
+    const before = store.selectedLayer()!;
+    const count = store.history().length;
+    const left = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(left);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', repeat: true }));
+    expect(left.defaultPrevented).toBe(true);
+    expect(store.selectedLayer()?.x).toBe(before.x - 2);
+    expect(store.history()).toHaveLength(count);
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' }));
+    expect(store.history()).toHaveLength(count + 1);
+    store.undo();
+    expect(store.selectedLayer()?.x).toBe(before.x);
+
+    click(screen, 'Add image');
+    const imageId = store.selectedId()!;
+    const imageBefore = store.selectedLayer()!;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown' }));
+    expect(store.selectedLayer()?.y).toBe(imageBefore.y + 1);
+    expect(store.selectedId()).toBe(imageId);
+    store.select(textId);
+    expect(store.selectedLayer()?.x).toBe(before.x);
+  });
+
+  it('leaves native arrow handling in editable fields and does nothing without selection', async () => {
+    const { fixture, store, screen } = await setup();
+    const emptyArrow = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(emptyArrow);
+    expect(emptyArrow.defaultPrevented).toBe(false);
+    click(screen, 'Add text');
+    await fixture.whenStable();
+    const before = store.selectedLayer()!;
+    const field = screen.querySelector<HTMLTextAreaElement>('textarea')!;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(store.selectedLayer()?.x).toBe(before.x);
+    const panel = screen.querySelector<HTMLElement>('[aria-label="Layers content"]')!;
+    const scrollArrow = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    panel.dispatchEvent(scrollArrow);
+    expect(scrollArrow.defaultPrevented).toBe(false);
+    expect(store.selectedLayer()?.y).toBe(before.y);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }));
+    expect(store.selectedLayer()?.x).toBe(before.x);
   });
   it('restores states by clicking history and keeps future actions until a new change', async () => {
     const { fixture, screen, store } = await setup();

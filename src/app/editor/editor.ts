@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { EditorStore } from './editor-store';
 import { Layer } from './model/template-state';
 import { EditorPanel } from './ui/editor-panel';
@@ -10,6 +10,7 @@ import { ImageSource } from './images/image-source';
 import { TextProperties } from './properties/text-properties';
 import { HistoryPersistence } from './persistence/history-persistence';
 import { exportTemplate } from './persistence/export-template';
+import { importTemplateFile } from './persistence/import-template';
 
 @Component({
   selector: 'app-editor',
@@ -17,18 +18,44 @@ import { exportTemplate } from './persistence/export-template';
   providers: [EditorStore, ImageSource, HistoryPersistence],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
-  host: { '(document:keydown)': 'onKeydown($event)' },
+  host: {
+    '(document:keydown)': 'onKeydown($event)',
+    '(document:keyup)': 'onKeyup($event)',
+    '(window:blur)': 'finishKeyboardMove()',
+  },
 })
 export class Editor {
   protected readonly store = inject(EditorStore);
   protected readonly template = this.store.template;
   protected readonly persistence = inject(HistoryPersistence);
   protected readonly sources = inject(ImageSource);
+  protected readonly importError = signal('');
+  protected readonly draggedLayerId = signal<string | null>(null);
+  protected readonly dropTarget = signal<{ id: string; side: 'before' | 'after' } | null>(null);
+  private keyboardMoveKey: string | null = null;
   constructor() {
     void this.persistence.initialize();
   }
   protected exportJson(): void {
     exportTemplate(this.template());
+  }
+  protected newBlank(): void {
+    this.importError.set('');
+    this.store.newBlank();
+  }
+  protected async importJson(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.importError.set('');
+    try {
+      this.store.importTemplate(await importTemplateFile(file));
+    } catch (error: unknown) {
+      this.importError.set(
+        error instanceof Error ? error.message : 'The file could not be imported.',
+      );
+    }
   }
   protected layerName(layer: Layer): string {
     if (layer.type === 'text')
@@ -38,6 +65,39 @@ export class Editor {
         .components.filter((item) => item.type === 'image')
         .findIndex((item) => item.id === layer.id) + 1
     }`;
+  }
+  protected startLayerDrag(id: string, event: DragEvent): void {
+    if (!event.dataTransfer) return;
+    this.draggedLayerId.set(id);
+    this.dropTarget.set(null);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', id);
+  }
+  protected overLayer(id: string, event: DragEvent): void {
+    const source = this.draggedLayerId();
+    if (!source || source === id) {
+      this.dropTarget.set(null);
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const row = event.currentTarget as HTMLElement;
+    const side =
+      event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2 ? 'before' : 'after';
+    this.dropTarget.set({ id, side });
+  }
+  protected dropLayer(id: string, event: DragEvent): void {
+    const source = this.draggedLayerId();
+    if (source && source !== id) {
+      event.preventDefault();
+      const side = this.dropTarget()?.id === id ? this.dropTarget()!.side : 'before';
+      this.store.place(source, id, side);
+    }
+    this.endLayerDrag();
+  }
+  protected endLayerDrag(): void {
+    this.draggedLayerId.set(null);
+    this.dropTarget.set(null);
   }
   protected onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
@@ -52,6 +112,25 @@ export class Editor {
     )
       return;
     const key = event.key.toLowerCase();
+    const directions: Record<string, readonly [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const direction = directions[event.key];
+    if (direction && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+      if (event.target instanceof HTMLElement && event.target.matches('.panel-content')) return;
+      if (!this.store.selectedLayer()) return;
+      if (this.keyboardMoveKey && this.keyboardMoveKey !== event.key) this.finishKeyboardMove();
+      if (!this.keyboardMoveKey) {
+        this.store.beginEdit('Move layer');
+        this.keyboardMoveKey = event.key;
+      }
+      this.store.nudgeSelected(...direction);
+      event.preventDefault();
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && !event.altKey && key === 'z') {
       if (event.shiftKey) this.store.redo();
       else this.store.undo();
@@ -63,5 +142,13 @@ export class Editor {
         event.preventDefault();
       }
     }
+  }
+  protected onKeyup(event: KeyboardEvent): void {
+    if (event.key === this.keyboardMoveKey) this.finishKeyboardMove();
+  }
+  protected finishKeyboardMove(): void {
+    if (!this.keyboardMoveKey) return;
+    this.keyboardMoveKey = null;
+    this.store.commitEdit();
   }
 }

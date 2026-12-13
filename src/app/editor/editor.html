@@ -29,11 +29,26 @@
       <div class="toolbar-group insert-actions">
         <button (click)="store.add('image')"><app-icon name="image" />Add image</button>
         <button (click)="store.add('text')"><app-icon name="text" />Add text</button>
-        <button [disabled]="!template().components.length" (click)="store.newBlank()">
+        <button
+          [disabled]="store.history().length === 1 && !template().components.length"
+          (click)="newBlank()"
+        >
           <app-icon name="file" />New blank
         </button>
+        <label class="toolbar-file-button">
+          <app-icon name="upload" />Import JSON
+          <input
+            type="file"
+            accept=".json,application/json"
+            (change)="importJson($event)"
+            aria-label="Import JSON file"
+          />
+        </label>
       </div>
       <div class="toolbar-end">
+        @if (importError()) {
+          <span class="import-error" role="alert">{{ importError() }}</span>
+        }
         <span class="build-status" role="status" aria-live="polite" [title]="persistence.error()"
           ><span class="status-dot" aria-hidden="true"></span>
           @if (persistence.status() === 'saved' && store.hasUncommittedChange()) {
@@ -91,8 +106,27 @@
               <div
                 class="layer-row"
                 [class.active]="store.selectedId() === layer.id"
+                [class.hidden-layer]="!layer.visible"
+                [class.dragging]="draggedLayerId() === layer.id"
+                [class.drop-before]="
+                  dropTarget()?.id === layer.id && dropTarget()?.side === 'before'
+                "
+                [class.drop-after]="dropTarget()?.id === layer.id && dropTarget()?.side === 'after'"
                 [appRevealActive]="store.selectedId() === layer.id"
+                (dragover)="overLayer(layer.id, $event)"
+                (drop)="dropLayer(layer.id, $event)"
               >
+                <button
+                  class="layer-drag-handle"
+                  type="button"
+                  draggable="true"
+                  [attr.aria-label]="'Drag to reorder ' + layerName(layer)"
+                  title="Drag to reorder"
+                  (dragstart)="startLayerDrag(layer.id, $event)"
+                  (dragend)="endLayerDrag()"
+                >
+                  ⋮⋮
+                </button>
                 <button
                   class="layer-select"
                   [attr.aria-pressed]="store.selectedId() === layer.id"
@@ -102,6 +136,15 @@
                   <app-icon [name]="layer.type" /><span>{{ layerName(layer) }}</span>
                 </button>
                 <div class="row-actions">
+                  <button
+                    class="small-button visibility-button"
+                    [attr.aria-label]="(layer.visible ? 'Hide ' : 'Show ') + layerName(layer)"
+                    [attr.aria-pressed]="layer.visible"
+                    [title]="layer.visible ? 'Hide layer' : 'Show layer'"
+                    (click)="store.toggleVisibility(layer.id)"
+                  >
+                    <app-icon [name]="layer.visible ? 'eye' : 'eyeOff'" />
+                  </button>
                   <button
                     class="small-button"
                     [disabled]="index === 0"

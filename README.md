@@ -50,10 +50,10 @@ On 13 December 2026, `make run`, `make check` and `make build` passed in a clean
 
 1. Open the editor in a new browser profile. The canvas has no objects; Layers and History have no entries.
 2. Select **Add text**, type a title in Properties, then select **Add image** and upload a PNG, JPEG or WebP file (or load an absolute HTTP(S) image URL).
-3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. The Properties fields offer exact integer input and visible step buttons.
-4. Use **Undo** and **Redo**, or select any History row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`.
+3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. In Layers, drag the dotted handle to change stacking order, use the ↑/↓ buttons, or click the eye to hide and show a layer. The Properties fields offer exact integer input and visible step buttons.
+4. Use **Undo** and **Redo**, or select any History row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`; **Import JSON** opens that file as a new document.
 
-Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, and **Delete** removes the selected layer. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture. **New blank** clears a nonempty document as one undoable action.
+Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, **Delete** removes the selected layer, and the arrow keys move it by 1 px per key event. Holding an arrow key creates one History step. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture. **New blank** clears the document and its history. Import also starts a fresh history; an invalid file leaves the current document intact and shows an error.
 
 ## How the editor is built
 
@@ -65,11 +65,13 @@ Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** re
 | `src/app/editor/model/`                | `TemplateState`, immutable layer operations, rotated resize geometry and snapping  |
 | `src/app/editor/editor-store.ts`       | Angular signals for the current document, selection and one ordered history        |
 | `src/app/editor/images/`               | Local file reading, image decoding and protection from stale loads                 |
-| `src/app/editor/persistence/`          | IndexedDB journal and assets, localStorage backup and JSON download                |
+| `src/app/editor/persistence/`          | IndexedDB journal and assets, localStorage backup, JSON export and import          |
 
 A field keeps an unfinished value locally. A valid change goes to `EditorStore`, which applies a typed immutable operation to `TemplateState`. Computed signals update the native DOM preview and both side panels from the same document. A drag, resize, rotation, slider gesture or field edit becomes one History entry when it finishes. Undo/Redo and History navigation select stored document states; a new edit after Undo replaces the future branch.
 
 `TemplateState.components` is ordered **bottom to top**. The last component is the frontmost DOM layer. Layers displays the same collection in reverse, so its top row is visually on top. The selected layer ID, transient guides, form drafts, playback objects and storage status are editor state; they are not part of exported JSON. Selection resets on reload.
+
+Layer visibility is stored with each layer and included in JSON export. A hidden layer remains in Layers and History but is omitted from the preview. Older saved documents without a visibility field open with every layer visible.
 
 ## Storage and recovery
 
@@ -81,7 +83,7 @@ After a successful journal write, localStorage receives a separate backup of the
 
 - This is a desktop layout with a 1080 px minimum width. On shorter viewports, the canvas area scrolls.
 - Data stays in this browser and origin. It is not synchronized across devices; clearing browser storage removes saved history and uploads. Browser storage quotas or failures may prevent saving, with a visible warning.
-- JSON export contains the current document and embedded uploaded images, not history. There is no JSON import or downloadable HTML file. The live canvas itself uses ordinary HTML elements.
+- JSON export contains the current document and embedded uploaded images, not history. Import accepts a valid Template Editor `.json` document up to 20 MB. There is no downloadable HTML file. The live canvas itself uses ordinary HTML elements.
 - External HTTP(S) images depend on the URL remaining available. Uploaded files stay local to the browser.
 - Numeric fields display whole values. Linked image dimensions can retain fractional internal CSS/JSON values to preserve the exact aspect ratio.
 

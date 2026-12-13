@@ -1,6 +1,7 @@
 import {
   addLayer,
   moveLayer,
+  placeLayer,
   removeLayer,
   resizeImage,
   updateImage,
@@ -22,6 +23,15 @@ function example() {
 }
 
 describe('Document operations', () => {
+  it('places layers by the visible panel order without changing layer objects', () => {
+    const state = example(); // Panel shows C, B, A.
+    const moved = placeLayer(state, 'A', 'C', 'before');
+    expect(moved.components.map((layer) => layer.id)).toEqual(['B', 'C', 'A']);
+    expect(moved.components[2]).toBe(state.components[0]);
+    expect(placeLayer(moved, 'A', 'C', 'before')).toBe(moved);
+    expect(placeLayer(state, 'A', 'missing', 'after')).toBe(state);
+    expect(placeLayer(state, 'A', 'A', 'before')).toBe(state);
+  });
   it('adds independent layers, preserves inputs and rejects duplicate ids', () => {
     const empty = createEmptyTemplate();
     const first = addLayer(empty, createImageLayer('A'));

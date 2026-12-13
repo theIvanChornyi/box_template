@@ -9,6 +9,10 @@ const ICON_PATHS = {
   redo: 'm16 4 5 5-5 5 M21 9H10a6 6 0 0 0 0 12',
   file: 'M14 2H5v20h14V7l-5-5z M14 2v6h5',
   download: 'M12 3v12 m-5-5 5 5 5-5 M4 16v5h16v-5',
+  upload: 'M12 21V9 m-5 5 5-5 5 5 M4 8V3h16v5',
+  eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  eyeOff:
+    'M3 3l18 18 M10.6 6.1A11 11 0 0 1 12 6c6.5 0 10 6 10 6a15 15 0 0 1-3.2 3.7 M6.2 6.7C3.5 8.6 2 12 2 12s3.5 6 10 6c1.4 0 2.7-.3 3.9-.8 M9 9a3 3 0 0 0 4 4',
   cursor: 'm5 3 14 10-7 1-3 7-4-18z',
 } as const;
 export type IconName = keyof typeof ICON_PATHS;

@@ -4,6 +4,7 @@ import {
   addLayer,
   layersEqual,
   moveLayer,
+  placeLayer,
   removeLayer,
   resizeImage,
   setImageGeometry,
@@ -11,6 +12,7 @@ import {
   replaceImageSource,
   updateImage,
   updateText,
+  toggleLayerVisibility,
 } from './model/layer-operations';
 import {
   createEmptyTemplate,
@@ -123,8 +125,27 @@ export class EditorStore {
     });
   }
   newBlank(): void {
+    if (this.history().length === 1 && !this.template().components.length && !this.state().edit)
+      return;
     this.revision.update((value) => value + 1);
-    this.command('New blank', () => createEmptyTemplate());
+    this.nextEntryId = 1;
+    this.state.set({
+      entries: [{ id: 0, label: 'Empty template', template: createEmptyTemplate() }],
+      position: 0,
+      edit: null,
+      selectedId: null,
+    });
+  }
+
+  importTemplate(template: TemplateState): void {
+    this.revision.update((value) => value + 1);
+    this.nextEntryId = 1;
+    this.state.set({
+      entries: [{ id: 0, label: 'Import JSON', template }],
+      position: 0,
+      edit: null,
+      selectedId: null,
+    });
   }
 
   add(type: 'image' | 'text'): void {
@@ -144,10 +165,26 @@ export class EditorStore {
   remove(id: string): void {
     this.command('Delete layer', (state) => removeLayer(state, id));
   }
+  toggleVisibility(id: string): void {
+    this.command('Toggle layer visibility', (state) => toggleLayerVisibility(state, id));
+  }
   move(id: string, direction: 'up' | 'down'): void {
     this.command(direction === 'up' ? 'Move layer up' : 'Move layer down', (state) =>
       moveLayer(state, id, direction),
     );
+  }
+  nudgeSelected(dx: number, dy: number): void {
+    const layer = this.selectedLayer();
+    if (!layer || (!dx && !dy)) return;
+    const patch = { x: layer.x + dx, y: layer.y + dy };
+    this.apply('Move layer', (state) =>
+      layer.type === 'image'
+        ? updateImage(state, layer.id, patch)
+        : updateText(state, layer.id, patch),
+    );
+  }
+  place(id: string, targetId: string, side: 'before' | 'after'): void {
+    this.command('Reorder layers', (state) => placeLayer(state, id, targetId, side));
   }
   updateText(id: string, patch: TextPatch): void {
     this.apply('Edit text', (state) => updateText(state, id, patch));

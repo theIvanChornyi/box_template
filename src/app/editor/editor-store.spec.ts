@@ -39,6 +39,20 @@ describe('Editor history', () => {
     return { store, imageId, textId: store.selectedId()! };
   }
 
+  it('records one reorder action and restores the layer order with undo and redo', () => {
+    const { store, imageId, textId } = setup();
+    const before = store.template();
+    const count = store.history().length;
+    store.place(imageId, textId, 'before');
+    expect(store.layers().map((layer) => layer.id)).toEqual([imageId, textId]);
+    expect(store.history()).toHaveLength(count + 1);
+    expect(store.history().at(-1)?.label).toBe('Reorder layers');
+    store.undo();
+    expect(store.template()).toBe(before);
+    store.redo();
+    expect(store.layers().map((layer) => layer.id)).toEqual([imageId, textId]);
+  });
+
   it('restores deleted ids, content and layer order, keeping redo after selection', () => {
     const { store, imageId, textId } = setup();
     store.updateImage(imageId, { x: -20 });
@@ -138,22 +152,25 @@ describe('Editor history', () => {
 });
 
 describe('Example document', () => {
-  it('starts with one history entry and restores a modified example after clearing', () => {
+  it('clears the document and all history when starting a new blank project', () => {
     const store = new EditorStore();
     store.initializeExample();
     expect(store.history().map((entry) => entry.label)).toEqual(['Open example']);
     expect(store.template().components).toHaveLength(4);
     expect(store.selectedLayer()).toMatchObject({ id: 'example-title', text: 'Amalfi' });
     store.updateText('example-title', { text: 'A different coast' });
-    const modified = store.template();
     store.newBlank();
     expect(store.selectedId()).toBeNull();
     const entries = store.history();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].template.components).toHaveLength(0);
     store.newBlank();
     expect(store.history()).toBe(entries);
     store.undo();
-    expect(store.template()).toBe(modified);
+    expect(store.template().components).toHaveLength(0);
     store.redo();
     expect(store.template().components).toEqual([]);
+    expect(store.canUndo()).toBe(false);
+    expect(store.canRedo()).toBe(false);
   });
 });

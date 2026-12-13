@@ -9,6 +9,7 @@ export type FontFamily = (typeof FONT_FAMILIES)[number];
 
 interface LayerGeometry {
   readonly id: string;
+  readonly visible: boolean;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -68,6 +69,7 @@ const PLACEHOLDER =
 export function createImageLayer(id: string): ImageLayer {
   return {
     id,
+    visible: true,
     type: 'image',
     x: 20,
     y: 20,
@@ -84,6 +86,7 @@ export function createImageLayer(id: string): ImageLayer {
 export function createTextLayer(id: string): TextLayer {
   return {
     id,
+    visible: true,
     type: 'text',
     x: 20,
     y: 20,

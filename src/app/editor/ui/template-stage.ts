@@ -48,7 +48,9 @@ export class TemplateStage implements OnDestroy {
   constructor() {
     effect(() => {
       const selectedId = this.selected()?.id;
-      const ids = this.template().components.map((layer) => layer.id);
+      const ids = this.template()
+        .components.filter((layer) => layer.visible)
+        .map((layer) => layer.id);
       if (this.gesture && (this.gesture.id !== selectedId || !ids.includes(this.gesture.id))) {
         this.stopGesture(true);
       }

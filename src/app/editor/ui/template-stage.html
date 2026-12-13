@@ -19,7 +19,7 @@
       [style.height.px]="template().container.height"
     >
       @for (layer of template().components; track layer.id) {
-        @if (layer.type === 'image') {
+        @if (layer.visible && layer.type === 'image') {
           <img
             class="layer"
             [attr.data-layer-id]="layer.id"
@@ -38,7 +38,7 @@
             (error)="imageError.emit({ id: layer.id, src: layer.src })"
             (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
           />
-        } @else {
+        } @else if (layer.visible && layer.type === 'text') {
           <div
             class="layer text-layer"
             [attr.data-layer-id]="layer.id"
@@ -62,29 +62,31 @@
       }
     </div>
     @if (selected(); as layer) {
-      <div
-        class="selection-frame"
-        [style.left.px]="layer.x"
-        [style.top.px]="layer.y"
-        [style.width.px]="layer.width"
-        [style.height.px]="layer.height"
-        [style.transform]="'rotate(' + layer.rotate + 'deg)'"
-      >
-        <span
-          class="rotate-handle"
-          aria-hidden="true"
-          (pointerdown)="startRotate(layer, $event)"
-          (click)="$event.stopPropagation()"
-        ></span>
-        @for (corner of corners; track corner) {
+      @if (layer.visible) {
+        <div
+          class="selection-frame"
+          [style.left.px]="layer.x"
+          [style.top.px]="layer.y"
+          [style.width.px]="layer.width"
+          [style.height.px]="layer.height"
+          [style.transform]="'rotate(' + layer.rotate + 'deg)'"
+        >
           <span
-            [class]="'resize-handle ' + corner"
+            class="rotate-handle"
             aria-hidden="true"
-            (pointerdown)="startResize(layer, corner, $event)"
+            (pointerdown)="startRotate(layer, $event)"
             (click)="$event.stopPropagation()"
           ></span>
-        }
-      </div>
+          @for (corner of corners; track corner) {
+            <span
+              [class]="'resize-handle ' + corner"
+              aria-hidden="true"
+              (pointerdown)="startResize(layer, corner, $event)"
+              (click)="$event.stopPropagation()"
+            ></span>
+          }
+        </div>
+      }
     }
     @if (guides().x !== null) {
       <div class="snap-guide vertical" aria-hidden="true" [style.left.px]="guides().x"></div>

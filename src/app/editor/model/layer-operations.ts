@@ -6,7 +6,13 @@ const range = (value: number, min: number, max = Infinity) =>
   finite(value) && value >= min && value <= max;
 
 export function isValidLayer(layer: Layer): boolean {
-  if (!layer.id.trim() || !finite(layer.x) || !finite(layer.y) || !range(layer.width, 1))
+  if (
+    !layer.id.trim() ||
+    typeof layer.visible !== 'boolean' ||
+    !finite(layer.x) ||
+    !finite(layer.y) ||
+    !range(layer.width, 1)
+  )
     return false;
   if (layer.type === 'image') {
     return (
@@ -74,6 +80,12 @@ export function removeLayer(state: TemplateState, id: string): TemplateState {
   return { ...state, components: state.components.filter((layer) => layer.id !== id) };
 }
 
+export function toggleLayerVisibility(state: TemplateState, id: string): TemplateState {
+  const layer = state.components.find((item) => item.id === id);
+  if (!layer) return state;
+  return replaceLayer(state, { ...layer, visible: !layer.visible });
+}
+
 export function moveLayer(
   state: TemplateState,
   id: string,
@@ -85,6 +97,26 @@ export function moveLayer(
   const components = [...state.components];
   [components[index], components[target]] = [components[target], components[index]];
   return { ...state, components };
+}
+
+/** Place a layer above or below another row in the top-to-bottom Layers panel. */
+export function placeLayer(
+  state: TemplateState,
+  id: string,
+  targetId: string,
+  side: 'before' | 'after',
+): TemplateState {
+  if (id === targetId) return state;
+  const from = state.components.findIndex((layer) => layer.id === id);
+  if (from < 0) return state;
+  const components = [...state.components];
+  const [layer] = components.splice(from, 1);
+  const target = components.findIndex((item) => item.id === targetId);
+  if (target < 0) return state;
+  components.splice(target + (side === 'before' ? 1 : 0), 0, layer);
+  return components.every((item, index) => item === state.components[index])
+    ? state
+    : { ...state, components };
 }
 
 /** Only declared editable fields may be changed, including at runtime. */

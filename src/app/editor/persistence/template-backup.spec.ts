@@ -18,7 +18,7 @@ describe('Standalone template backup', () => {
 
   it('opens older text layers with editable height and rotation defaults', () => {
     const oldText = createTextLayer('old');
-    const { height: _height, rotate: _rotate, ...legacy } = oldText;
+    const { height: _height, rotate: _rotate, visible: _visible, ...legacy } = oldText;
     localStorage.setItem(
       BACKUP_KEY,
       JSON.stringify({ ...createEmptyTemplate(), components: [legacy] }),
@@ -27,7 +27,21 @@ describe('Standalone template backup', () => {
       id: 'old',
       height: 40,
       rotate: 0,
+      visible: true,
     });
+  });
+
+  it('preserves hidden layers and treats older images as visible', () => {
+    const backup = new LocalStorageTemplateBackup();
+    const image = createImageLayer('image');
+    backup.write({ ...createEmptyTemplate(), components: [{ ...image, visible: false }] });
+    expect(backup.read()?.components[0].visible).toBe(false);
+    const { visible: _visible, ...legacyImage } = image;
+    localStorage.setItem(
+      BACKUP_KEY,
+      JSON.stringify({ ...createEmptyTemplate(), components: [legacyImage] }),
+    );
+    expect(backup.read()?.components[0].visible).toBe(true);
   });
 
   it.each([

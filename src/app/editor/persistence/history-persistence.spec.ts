@@ -151,7 +151,8 @@ describe('History persistence queue', () => {
     await persistence.retry();
     await fixture.whenStable();
     expect(repository.writes).toHaveLength(3);
-    expect(repository.writes[2].snapshot.position).toBe(3);
+    expect(repository.writes[2].snapshot.position).toBe(0);
+    expect(repository.writes[2].snapshot.entries).toHaveLength(1);
     repository.writes[2].resolve();
     await fixture.whenStable();
     expect(persistence.status()).toBe('saved');
@@ -172,7 +173,7 @@ describe('History persistence queue', () => {
     await fixture.whenStable();
     expect(persistence.status()).toBe('saved');
     expect(store.template().components).toHaveLength(0);
-    expect(store.history()).toHaveLength(2);
+    expect(store.history()).toHaveLength(1);
     expect(repository.writes).toHaveLength(0);
   });
 
@@ -187,14 +188,10 @@ describe('History persistence queue', () => {
     await fixture.whenStable();
     repository.writes[0].resolve();
     await fixture.whenStable();
-    store.newBlank();
-    await fixture.whenStable();
-    repository.writes[1].resolve();
-    await fixture.whenStable();
     store.undo();
     await fixture.whenStable();
-    expect(repository.writes).toHaveLength(2);
-    expect(repository.positions).toEqual([2]);
+    expect(repository.writes).toHaveLength(1);
+    expect(repository.positions).toEqual([1]);
     expect(persistence.status()).toBe('saved');
   });
 

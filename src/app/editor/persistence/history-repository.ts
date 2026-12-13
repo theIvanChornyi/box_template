@@ -47,6 +47,7 @@ function decodeLayer(value: unknown, assets: Map<string, string>): Layer {
   if (!record(value)) throw new Error('Invalid saved history.');
   const common = {
     id: requiredString(value['id']),
+    visible: value['visible'] === undefined ? true : requiredBoolean(value['visible']),
     x: requiredNumber(value['x']),
     y: requiredNumber(value['y']),
     width: requiredNumber(value['width']),
