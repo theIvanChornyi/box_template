@@ -1,6 +1,4 @@
 import { computed, Injectable, signal } from '@angular/core';
-import { fitTextHeight } from './ui/text-layout';
-import { createExampleTemplate } from './model/example-template';
 import {
   addLayer,
   layersEqual,
@@ -9,7 +7,6 @@ import {
   removeLayer,
   resizeImage,
   setImageGeometry,
-  setTextGeometry,
   replaceImageSource,
   updateImage,
   updateText,
@@ -34,7 +31,17 @@ export interface HistorySnapshot {
   readonly entries: readonly HistoryEntry[];
   readonly position: number;
 }
+const HISTORY_LIMIT = 200;
+
+function appendEntry(snapshot: HistorySnapshot, entry: HistoryEntry): HistorySnapshot {
+  const entries = [...snapshot.entries.slice(0, snapshot.position + 1), entry].slice(
+    -HISTORY_LIMIT,
+  );
+  return { entries, position: entries.length - 1 };
+}
+
 interface Edit {
+  readonly kind: 'field' | 'gesture';
   readonly label: string;
   readonly template: TemplateState;
 }
@@ -81,12 +88,13 @@ export class EditorStore {
     const snapshot = this.historySnapshot();
     const edit = this.state().edit;
     if (!edit || !this.hasUncommittedChange()) return snapshot;
-    const entries = [
-      ...snapshot.entries.slice(0, snapshot.position + 1),
-      { id: this.nextEntryId, label: edit.label, template: edit.template },
-    ].slice(-200);
-    return { entries, position: entries.length - 1 };
+    return appendEntry(snapshot, {
+      id: this.nextEntryId,
+      label: edit.label,
+      template: edit.template,
+    });
   });
+  readonly isGesture = computed(() => this.state().edit?.kind === 'gesture');
   readonly currentEntryId = computed(() => this.history()[this.historyPosition()].id);
   readonly template = computed(
     () => this.state().edit?.template ?? this.history()[this.historyPosition()].template,
@@ -96,35 +104,11 @@ export class EditorStore {
     () => this.template().components.find((layer) => layer.id === this.selectedId()) ?? null,
   );
   readonly layers = computed(() => [...this.template().components].reverse());
-  readonly canUndo = computed(
-    () =>
-      this.state().position > 0 ||
-      (this.state().edit !== null &&
-        !equalDocuments(this.template(), this.history()[this.historyPosition()].template)),
-  );
+  readonly canUndo = computed(() => this.historyPosition() > 0 || this.hasUncommittedChange());
   readonly canRedo = computed(
-    () =>
-      this.state().position < this.history().length - 1 &&
-      (this.state().edit === null ||
-        equalDocuments(this.template(), this.history()[this.historyPosition()].template)),
+    () => this.historyPosition() < this.history().length - 1 && !this.hasUncommittedChange(),
   );
-  readonly canMoveUp = computed(() => {
-    const index = this.selectedIndex();
-    return index >= 0 && index < this.template().components.length - 1;
-  });
-  readonly canMoveDown = computed(() => this.selectedIndex() > 0);
 
-  initializeExample(): void {
-    if (this.history().length !== 1 || this.template().components.length) return;
-    this.state.set({
-      entries: [
-        { id: this.nextEntryId++, label: 'Open example', template: createExampleTemplate() },
-      ],
-      position: 0,
-      edit: null,
-      selectedId: 'example-title',
-    });
-  }
   restore(snapshot: HistorySnapshot): void {
     this.nextEntryId = snapshot.entries.reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
     this.revision.update((value) => value + 1);
@@ -198,20 +182,7 @@ export class EditorStore {
     this.command('Reorder layers', (state) => placeLayer(state, id, targetId, side));
   }
   updateText(id: string, patch: TextPatch): void {
-    const layer = this.template().components.find((item) => item.id === id);
-    if (layer?.type !== 'text') return;
-    const next = { ...layer, ...patch };
-    const affectsLayout = [
-      'text',
-      'width',
-      'height',
-      'fontSize',
-      'fontFamily',
-      'fontWeight',
-      'fontStyle',
-    ].some((key) => Object.hasOwn(patch, key));
-    const height = affectsLayout ? fitTextHeight(next) : layer.height;
-    this.apply('Edit text', (state) => updateText(state, id, { ...patch, height }));
+    this.apply('Edit text', (state) => updateText(state, id, patch));
   }
   updateImage(id: string, patch: Omit<ImagePatch, 'width' | 'height'>): void {
     this.apply('Edit image', (state) => updateImage(state, id, patch));
@@ -222,26 +193,30 @@ export class EditorStore {
   setImageGeometry(id: string, geometry: ImageGeometry): void {
     this.apply('Resize image', (state) => setImageGeometry(state, id, geometry));
   }
-  setTextGeometry(id: string, geometry: ImageGeometry): void {
-    const layer = this.template().components.find((item) => item.id === id);
-    if (layer?.type !== 'text') return;
-    const height = fitTextHeight({ ...layer, ...geometry });
-    this.apply('Resize text', (state) => setTextGeometry(state, id, { ...geometry, height }));
-  }
-
   replaceImageSource(id: string, src: string, width: number, height: number): void {
     this.command('Replace image', (state) => replaceImageSource(state, id, src, width, height));
   }
 
-  beginEdit(label: string): void {
+  beginEdit(label: string, kind: Edit['kind'] = 'field'): void {
     this.commitEdit();
-    this.state.update((state) => ({ ...state, edit: { label, template: this.template() } }));
+    this.state.update((state) => ({
+      ...state,
+      edit: { label, kind, template: state.entries[state.position].template },
+    }));
+  }
+  resetEdit(): void {
+    this.state.update((state) =>
+      state.edit
+        ? { ...state, edit: { ...state.edit, template: state.entries[state.position].template } }
+        : state,
+    );
   }
   commitEdit(): void {
-    const edit = this.state().edit;
-    if (!edit) return;
-    this.state.update((state) => ({ ...state, edit: null }));
-    this.record(edit.label, edit.template);
+    if (!this.isEditing()) return;
+    // A saved draft and its final commit share a snapshot, so blur doesn't write it twice.
+    const snapshot = this.recoverySnapshot();
+    if (snapshot.entries !== this.history()) this.nextEntryId++;
+    this.state.update((state) => this.withValidSelection({ ...state, ...snapshot, edit: null }));
   }
   cancelEdit(): void {
     this.state.update((state) => this.withValidSelection({ ...state, edit: null }));
@@ -262,9 +237,6 @@ export class EditorStore {
     if (position < 0 || position >= this.history().length) return;
     this.revision.update((value) => value + 1);
     this.state.update((state) => this.withValidSelection({ ...state, position }));
-  }
-  private selectedIndex(): number {
-    return this.template().components.findIndex((layer) => layer.id === this.selectedId());
   }
   private withValidSelection(state: EditorState): EditorState {
     const template = state.edit?.template ?? state.entries[state.position].template;
@@ -288,10 +260,11 @@ export class EditorStore {
   }
   private record(label: string, template: TemplateState): void {
     if (equalDocuments(template, this.history()[this.historyPosition()].template)) return;
-    const entry: HistoryEntry = { id: this.nextEntryId++, label, template };
-    this.state.update((state) => {
-      const entries = [...state.entries.slice(0, state.position + 1), entry].slice(-200);
-      return this.withValidSelection({ ...state, entries, position: entries.length - 1 });
+    const snapshot = appendEntry(this.historySnapshot(), {
+      id: this.nextEntryId++,
+      label,
+      template,
     });
+    this.state.update((state) => this.withValidSelection({ ...state, ...snapshot }));
   }
 }

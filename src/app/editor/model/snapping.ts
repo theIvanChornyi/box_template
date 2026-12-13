@@ -1,12 +1,12 @@
 import { Point } from './image-geometry';
 
-export interface SnapGeometry extends Point {
+interface SnapGeometry extends Point {
   readonly width: number;
   readonly height: number;
   readonly rotate: number;
 }
 
-export interface SnapResult extends Point {
+interface SnapResult extends Point {
   readonly guideX: number | null;
   readonly guideY: number | null;
 }

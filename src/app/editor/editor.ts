@@ -173,7 +173,7 @@ export class Editor {
       if (!this.store.selectedLayer()) return;
       if (this.keyboardMoveKey && this.keyboardMoveKey !== event.key) this.finishKeyboardMove();
       if (!this.keyboardMoveKey) {
-        this.store.beginEdit('Move layer');
+        this.store.beginEdit('Move layer', 'gesture');
         this.keyboardMoveKey = event.key;
       }
       this.store.nudgeSelected(...direction);

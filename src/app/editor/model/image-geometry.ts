@@ -8,7 +8,7 @@ export interface ImageGeometry extends Point {
   readonly width: number;
   readonly height: number;
 }
-export type ResizableGeometry = ImageGeometry & Pick<ImageLayer, 'rotate' | 'keepAspectRatio'>;
+type ResizableGeometry = ImageGeometry & Pick<ImageLayer, 'rotate' | 'keepAspectRatio'>;
 export type Corner = 'nw' | 'ne' | 'se' | 'sw';
 
 const signs: Record<Corner, Point> = {
@@ -39,7 +39,7 @@ export function imageCorner(
 }
 
 /** One minimum-size rule for numeric fields and pointer gestures. */
-export function constrainedImageSize(
+function constrainedImageSize(
   image: ResizableGeometry,
   width: number,
   height: number,

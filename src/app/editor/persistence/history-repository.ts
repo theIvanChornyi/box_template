@@ -1,7 +1,14 @@
 import { InjectionToken } from '@angular/core';
 import { HistoryEntry, HistorySnapshot } from '../editor-store';
 import { isValidLayer } from '../model/layer-operations';
-import { FontFamily, ImageLayer, Layer, TemplateState, TextLayer } from '../model/template-state';
+import {
+  DEFAULT_TEXT_HEIGHT,
+  FontFamily,
+  ImageLayer,
+  Layer,
+  TemplateState,
+  TextLayer,
+} from '../model/template-state';
 
 export interface HistoryRepository {
   read(): Promise<HistorySnapshot | null>;
@@ -31,16 +38,6 @@ function requiredNumber(value: unknown): number {
 function requiredBoolean(value: unknown): boolean {
   if (typeof value !== 'boolean') throw new Error('Invalid saved history.');
   return value;
-}
-
-function legacyTextHeight(text: string, fontSize: number, width: number): number {
-  const lines = text
-    .split('\n')
-    .reduce(
-      (total, line) => total + Math.max(1, Math.ceil((line.length * fontSize * 0.6) / width)),
-      0,
-    );
-  return Math.max(40, Math.ceil(lines * fontSize * 1.2));
 }
 
 function decodeLayer(value: unknown, assets: Map<string, string>): Layer {
@@ -89,10 +86,7 @@ function decodeLayer(value: unknown, assets: Map<string, string>): Layer {
     const layer: TextLayer = {
       ...common,
       type: 'text',
-      height:
-        value['height'] === undefined
-          ? legacyTextHeight(text, fontSize, common.width)
-          : requiredNumber(value['height']),
+      height: value['height'] === undefined ? DEFAULT_TEXT_HEIGHT : requiredNumber(value['height']),
       rotate: value['rotate'] === undefined ? 0 : requiredNumber(value['rotate']),
       text,
       fontSize,
@@ -225,7 +219,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export class IndexedDbHistoryRepository implements HistoryRepository {
+class IndexedDbHistoryRepository implements HistoryRepository {
   private cachedKeys = new Map<string, string>();
   async read(): Promise<HistorySnapshot | null> {
     const database = await openDatabase();

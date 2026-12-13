@@ -42,32 +42,28 @@
     <app-number-field
       label="X"
       [value]="layer().x"
-      (started)="store.beginEdit('Move image')"
+      editLabel="Move image"
       (edited)="update({ x: $event })"
-      (finished)="store.commitEdit()"
     />
     <app-number-field
       label="Y"
       [value]="layer().y"
-      (started)="store.beginEdit('Move image')"
+      editLabel="Move image"
       (edited)="update({ y: $event })"
-      (finished)="store.commitEdit()"
     />
     <app-number-field
       label="Width"
       [value]="layer().width"
       [min]="1"
-      (started)="store.beginEdit('Resize image')"
+      editLabel="Resize image"
       (edited)="resize('width', $event)"
-      (finished)="store.commitEdit()"
     />
     <app-number-field
       label="Height"
       [value]="layer().height"
       [min]="1"
-      (started)="store.beginEdit('Resize image')"
+      editLabel="Resize image"
       (edited)="resize('height', $event)"
-      (finished)="store.commitEdit()"
     />
   </div>
   <label class="checkbox"
@@ -83,9 +79,8 @@
     [value]="layer().rotate"
     [min]="-360"
     [max]="360"
-    (started)="store.beginEdit('Rotate image')"
+    editLabel="Rotate image"
     (edited)="update({ rotate: $event })"
-    (finished)="store.commitEdit()"
   />
   <label class="opacity-field"
     ><span
@@ -120,22 +115,18 @@
       unit="ms"
       [value]="layer().animation.duration"
       [min]="0"
-      [integer]="true"
       [disabled]="layer().animation.type === 'none'"
-      (started)="store.beginEdit('Change animation duration')"
+      editLabel="Change animation duration"
       (edited)="animationTime('duration', $event)"
-      (finished)="store.commitEdit()"
     />
     <app-number-field
       label="Delay"
       unit="ms"
       [value]="layer().animation.delay"
       [min]="0"
-      [integer]="true"
       [disabled]="layer().animation.type === 'none'"
-      (started)="store.beginEdit('Change animation delay')"
+      editLabel="Change animation delay"
       (edited)="animationTime('delay', $event)"
-      (finished)="store.commitEdit()"
     />
   </div>
 </section>

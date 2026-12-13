@@ -1,25 +1,16 @@
+import { loadExample } from '../testing/example-template';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { App } from '../../app';
 import { Editor } from '../editor';
 import { EditorStore } from '../editor-store';
-
-beforeEach(() =>
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  ),
-);
-afterEach(() => vi.unstubAllGlobals());
+import { IMAGE_LOADER, DecodedImage } from '../images/image-loader';
 
 async function setup() {
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
-  store.initializeExample();
+  loadExample(store);
   store.select('example-coast');
   await fixture.whenStable();
   const screen = fixture.nativeElement as HTMLElement;
@@ -36,6 +27,31 @@ async function setup() {
   return { fixture, store, screen, field, input };
 }
 describe('Image properties', () => {
+  it('keeps a newer URL draft while a previous image finishes loading', async () => {
+    let complete!: (image: DecodedImage) => void;
+    const loading = new Promise<DecodedImage>((resolve) => {
+      complete = resolve;
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: IMAGE_LOADER, useValue: { fromUrl: () => loading } }],
+    });
+    const { fixture, store, field } = await setup();
+    const url = field('Image URL');
+    const first = 'https://example.test/first.png';
+    const next = 'https://example.test/next.png';
+    url.value = first;
+    url.dispatchEvent(new Event('input'));
+    url.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    url.value = next;
+    url.dispatchEvent(new Event('input'));
+    complete({ src: first, width: 100, height: 100 });
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(store.selectedLayer()).toMatchObject({ src: first }));
+    await fixture.whenStable();
+    expect(url.value).toBe(next);
+  });
+
   it('steps whole values and records one change per arrow click', async () => {
     const { fixture, store, screen, field, input } = await setup();
     const count = store.history().length;
@@ -47,6 +63,25 @@ describe('Image properties', () => {
     expect(field('Rotate').value).toBe('0');
     expect(store.history()).toHaveLength(count + 1);
   });
+  it('restores both linked dimensions without rounding on invalid input', async () => {
+    const { fixture, store, field } = await setup();
+    store.resizeImage('example-coast', 'width', 151);
+    await fixture.whenStable();
+    const before = store.template();
+    const history = store.history();
+    const height = field('Height');
+    height.dispatchEvent(new FocusEvent('focus'));
+    for (const value of ['1', '1.5']) {
+      height.value = value;
+      height.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+    height.dispatchEvent(new FocusEvent('blur'));
+    await fixture.whenStable();
+    expect(store.template()).toBe(before);
+    expect(store.history()).toBe(history);
+  });
+
   it('synchronizes linked sizes, validates rotation and keeps a frame at zero opacity', async () => {
     const { fixture, store, screen, field, input } = await setup();
     await input('Width', '150');

@@ -2,12 +2,11 @@ import { effect, inject, Injectable, Injector, OnDestroy, signal } from '@angula
 import { EditorStore } from '../editor-store';
 import { DecodedImage, IMAGE_LOADER } from './image-loader';
 
-export interface SourceStatus {
+interface SourceStatus {
   readonly loading: boolean;
   readonly error: string;
-  readonly fileName: string;
 }
-const IDLE: SourceStatus = { loading: false, error: '', fileName: '' };
+const IDLE: SourceStatus = { loading: false, error: '' };
 interface Request {
   readonly controller: AbortController;
   readonly revision: number;
@@ -47,7 +46,7 @@ export class ImageSource implements OnDestroy {
     });
   }
   url(id: string, value: string): Promise<void> {
-    return this.load(id, '', (signal) => {
+    return this.load(id, (signal) => {
       let url: URL;
       try {
         url = new URL(value.trim());
@@ -60,11 +59,10 @@ export class ImageSource implements OnDestroy {
     });
   }
   file(id: string, file: File): Promise<void> {
-    return this.load(id, file.name, (signal) => this.loader.fromFile(file, signal));
+    return this.load(id, (signal) => this.loader.fromFile(file, signal));
   }
   private async load(
     id: string,
-    fileName: string,
     operation: (signal: AbortSignal) => Promise<DecodedImage>,
   ): Promise<void> {
     this.cancel(id);
@@ -76,9 +74,8 @@ export class ImageSource implements OnDestroy {
       controller: new AbortController(),
       revision: this.store.documentRevision(),
     };
-    const previous = this.status(id);
     this.requests.set(id, request);
-    this.setStatus(id, { ...previous, loading: true, error: '' });
+    this.setStatus(id, { loading: true, error: '' });
     const current = () =>
       this.requests.get(id) === request &&
       request.revision === this.store.documentRevision() &&
@@ -90,11 +87,10 @@ export class ImageSource implements OnDestroy {
       if (!current()) return;
       // Apply to the latest geometry after the user's active field has finished.
       this.store.replaceImageSource(id, image.src, image.width, image.height);
-      this.setStatus(id, { loading: false, error: '', fileName });
+      this.setStatus(id, IDLE);
     } catch (error: unknown) {
       if (current())
         this.setStatus(id, {
-          ...previous,
           loading: false,
           error: error instanceof Error ? error.message : 'The image could not be loaded.',
         });
@@ -128,7 +124,7 @@ export class ImageSource implements OnDestroy {
     if (!request) return;
     this.requests.delete(id);
     request.controller.abort();
-    this.setStatus(id, { ...this.status(id), loading: false, error: '' });
+    this.setStatus(id, IDLE);
   }
   ngOnDestroy(): void {
     for (const id of this.requests.keys()) this.cancel(id);

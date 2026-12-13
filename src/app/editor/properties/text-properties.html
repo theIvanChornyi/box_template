@@ -8,7 +8,7 @@
       [value]="layer().text"
       (focus)="focusText($event)"
       (input)="text($event)"
-      (blur)="finish()"
+      (blur)="store.commitEdit()"
     ></textarea>
   </label>
 </section>
@@ -18,32 +18,28 @@
     <app-number-field
       label="X"
       [value]="layer().x"
-      (started)="begin('Move text')"
+      editLabel="Move text"
       (edited)="update({ x: $event })"
-      (finished)="finish()"
     />
     <app-number-field
       label="Y"
       [value]="layer().y"
-      (started)="begin('Move text')"
+      editLabel="Move text"
       (edited)="update({ y: $event })"
-      (finished)="finish()"
     />
     <app-number-field
       label="Width"
       [value]="layer().width"
       [min]="1"
-      (started)="begin('Resize text')"
+      editLabel="Resize text"
       (edited)="update({ width: $event })"
-      (finished)="finish()"
     />
     <app-number-field
       label="Height"
       [value]="layer().height"
       [min]="1"
-      (started)="begin('Resize text')"
+      editLabel="Resize text"
       (edited)="update({ height: $event })"
-      (finished)="finish()"
     />
   </div>
 </section>
@@ -55,9 +51,8 @@
     [value]="layer().rotate"
     [min]="-360"
     [max]="360"
-    (started)="begin('Rotate text')"
+    editLabel="Rotate text"
     (edited)="update({ rotate: $event })"
-    (finished)="finish()"
   />
 </section>
 <section>
@@ -76,9 +71,8 @@
       [value]="layer().fontSize"
       [min]="8"
       [max]="120"
-      (started)="begin('Change font size')"
+      editLabel="Change font size"
       (edited)="update({ fontSize: $event })"
-      (finished)="finish()"
     />
   </div>
   <div class="buttons" role="group" aria-label="Text style">
@@ -125,9 +119,9 @@
       type="color"
       aria-label="Text color"
       [value]="layer().color"
-      (focus)="begin('Change text color')"
+      (focus)="store.beginEdit('Change text color')"
       (input)="color($event)"
-      (blur)="finish()"
+      (blur)="store.commitEdit()"
     /><span>{{ layer().color }}</span>
   </div>
 </section>

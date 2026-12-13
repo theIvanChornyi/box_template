@@ -3,10 +3,11 @@ import {
   createImageLayer,
   createTextLayer,
   TemplateState,
-} from './template-state';
+} from '../model/template-state';
+import type { EditorStore } from '../editor-store';
 
 /** Bundled illustration and normal layers, rendered by the same DOM preview. */
-export function createExampleTemplate(): TemplateState {
+function createExampleTemplate(): TemplateState {
   return {
     ...createEmptyTemplate(),
     components: [
@@ -51,4 +52,12 @@ export function createExampleTemplate(): TemplateState {
       },
     ],
   };
+}
+
+export function loadExample(store: EditorStore): void {
+  store.restore({
+    entries: [{ id: 1, label: 'Open example', template: createExampleTemplate() }],
+    position: 0,
+  });
+  store.select('example-title');
 }

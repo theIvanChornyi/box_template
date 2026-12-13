@@ -1,9 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { loadExample } from './testing/example-template';
 import { EditorStore } from './editor-store';
 
 describe('EditorStore', () => {
   it('selects each new layer and keeps selection separate from serializable state', () => {
-    const store = TestBed.runInInjectionContext(() => new EditorStore());
+    const store = new EditorStore();
     store.add('image');
     const first = store.selectedId()!;
     store.add('text');
@@ -11,21 +11,16 @@ describe('EditorStore', () => {
     expect(second).not.toBe(first);
     expect(store.layers().map((layer) => layer.id)).toEqual([second, first]);
     expect(store.selectedLayer()?.type).toBe('text');
-    expect(store.canMoveUp()).toBe(false);
-    expect(store.canMoveDown()).toBe(true);
     const document = store.template();
     store.select(first);
     expect(store.template()).toBe(document);
     store.select('missing');
     expect(store.selectedId()).toBe(first);
-    expect(store.canMoveUp()).toBe(true);
     store.remove(second);
     expect(store.selectedId()).toBe(first);
     store.remove(first);
     expect(store.selectedId()).toBeNull();
     expect(store.selectedLayer()).toBeNull();
-    expect(store.canMoveUp()).toBe(false);
-    expect(store.canMoveDown()).toBe(false);
     expect(JSON.stringify(store.template())).not.toContain('selectedId');
   });
 });
@@ -154,7 +149,7 @@ describe('Editor history', () => {
 describe('Example document', () => {
   it('clears the document and all history when starting a new blank project', () => {
     const store = new EditorStore();
-    store.initializeExample();
+    loadExample(store);
     expect(store.history().map((entry) => entry.label)).toEqual(['Open example']);
     expect(store.template().components).toHaveLength(4);
     expect(store.selectedLayer()).toMatchObject({ id: 'example-title', text: 'Amalfi' });

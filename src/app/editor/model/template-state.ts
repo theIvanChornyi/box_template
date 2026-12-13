@@ -83,6 +83,8 @@ export function createImageLayer(id: string): ImageLayer {
   };
 }
 
+export const DEFAULT_TEXT_HEIGHT = 40;
+
 export function createTextLayer(id: string): TextLayer {
   return {
     id,
@@ -91,7 +93,7 @@ export function createTextLayer(id: string): TextLayer {
     x: 20,
     y: 20,
     width: 240,
-    height: 40,
+    height: DEFAULT_TEXT_HEIGHT,
     rotate: 0,
     text: 'New text',
     fontSize: 24,

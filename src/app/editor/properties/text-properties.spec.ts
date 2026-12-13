@@ -1,26 +1,16 @@
+import { loadExample } from '../testing/example-template';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { App } from '../../app';
 import { Editor } from '../editor';
 import { EditorStore } from '../editor-store';
 
-beforeEach(() =>
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  ),
-);
-afterEach(() => vi.unstubAllGlobals());
-
 async function setup() {
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const screen = fixture.nativeElement as HTMLElement;
   const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
-  store.initializeExample();
+  loadExample(store);
   await fixture.whenStable();
   const field = (label: string) =>
     screen.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`)!;
@@ -58,18 +48,19 @@ describe('Text property editing', () => {
     expect(store.selectedLayer()).toMatchObject({ text: '<b>Hello</b>\n  coast' });
   });
 
-  it('rejects invalid numbers, keeps local drafts and restores accepted values on blur', async () => {
+  it('rejects invalid numbers, keeps local drafts and restores the original value on blur', async () => {
     const { store, field, input, focus, blur } = await setup();
     focus('Font size');
     await input('Font size', '120');
     await input('Font size', '121');
     expect(field('Font size').value).toBe('121');
     expect(field('Font size').getAttribute('aria-invalid')).toBe('true');
-    expect(store.selectedLayer()).toMatchObject({ fontSize: 120 });
+    expect(store.selectedLayer()).toMatchObject({ fontSize: 52 });
     await input('Font size', '');
-    expect(store.selectedLayer()).toMatchObject({ fontSize: 120 });
+    expect(store.selectedLayer()).toMatchObject({ fontSize: 52 });
     await blur('Font size');
-    expect(field('Font size').value).toBe('120');
+    expect(field('Font size').value).toBe('52');
+    expect(store.history()).toHaveLength(1);
     focus('X');
     await input('X', '-');
     expect(store.selectedLayer()).toMatchObject({ x: 24 });
@@ -80,6 +71,24 @@ describe('Text property editing', () => {
     await input('Width', '0');
     await blur('Width');
     expect(field('Width').value).toBe('252');
+  });
+
+  it('never commits a valid prefix of invalid numeric input', async () => {
+    const { store, field, input, focus, blur } = await setup();
+    for (const raw of ['361', '-361', '1.0', '2e2', '0x10', '12px', ' ', '+']) {
+      focus('Rotate');
+      await input('Rotate', '36');
+      expect(store.selectedLayer()).toMatchObject({ rotate: 36 });
+      await input('Rotate', raw);
+      expect(field('Rotate').getAttribute('aria-invalid')).toBe('true');
+      await blur('Rotate');
+      expect(field('Rotate').value).toBe('0');
+    }
+    focus('X');
+    await input('X', '9007199254740992');
+    await blur('X');
+    expect(field('X').value).toBe('24');
+    expect(store.history()).toHaveLength(1);
   });
 
   it('clears an invalid draft when switching to another text layer', async () => {

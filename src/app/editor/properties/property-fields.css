@@ -37,11 +37,6 @@ select {
 }
 .number-control input {
   padding-right: 28px;
-  appearance: textfield;
-}
-.number-control input::-webkit-inner-spin-button,
-.number-control input::-webkit-outer-spin-button {
-  appearance: none;
 }
 .number-steps {
   position: absolute;

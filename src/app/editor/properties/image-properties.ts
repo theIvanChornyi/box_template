@@ -20,8 +20,7 @@ import { NumberField } from './number-field';
   styleUrl: './property-fields.css',
 })
 export class ImageProperties {
-  private readonly primaryField =
-    viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('primaryField');
+  private readonly primaryField = viewChild<ElementRef<HTMLInputElement>>('primaryField');
   focusPrimary(): void {
     this.primaryField()?.nativeElement.focus();
   }
@@ -47,8 +46,11 @@ export class ImageProperties {
   }
   protected async loadUrl(): Promise<void> {
     const id = this.layer().id;
-    await this.sources.url(id, this.urlValue());
-    if (!this.sources.status(id).error && !this.sources.status(id).loading) this.urlDraft.set(null);
+    const url = this.urlValue();
+    await this.sources.url(id, url);
+    const status = this.sources.status(id);
+    if (this.layer().id === id && this.urlDraft() === url && !status.error && !status.loading)
+      this.urlDraft.set(null);
   }
   protected file(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -62,7 +64,7 @@ export class ImageProperties {
   protected beginOpacity(): void {
     if (this.changingOpacity) return;
     this.changingOpacity = true;
-    this.store.beginEdit('Change opacity');
+    this.store.beginEdit('Change opacity', 'gesture');
   }
   protected endOpacity(): void {
     this.changingOpacity = false;
@@ -85,7 +87,6 @@ export class ImageProperties {
     }
   }
   protected animationTime(key: 'duration' | 'delay', value: number): void {
-    if (!Number.isInteger(value)) return;
     this.update({ animation: { ...this.layer().animation, [key]: value } });
   }
 }

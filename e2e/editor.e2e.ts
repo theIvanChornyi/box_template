@@ -31,6 +31,9 @@ test('keeps the minus during typing and restores an active field after reload', 
   await saved(page);
   await button(page, 'Add text').click();
   await field(page, 'Text').fill('Recovered while focused');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('html-template-editor:v1')))
+    .toContain('Recovered while focused');
   await saved(page);
   await page.reload();
   await saved(page);
@@ -39,30 +42,102 @@ test('keeps the minus during typing and restores an active field after reload', 
   await expect(page.locator('.text-layer')).toHaveText('New text');
 });
 
-test('fits text after changing width, typography and hidden text', async ({ page }) => {
-  await button(page, 'Add text').click();
+test('keeps text height fixed until manually resized and leaves lower layers clickable', async ({
+  page,
+}) => {
+  const add = page.locator('.toolbar').getByRole('button', { name: 'Add text' });
+  await add.click();
+  await expect(field(page, 'Text')).toBeFocused();
+  await expect(field(page, 'Text')).toHaveValue('New text');
+  await fill(page, 'Text', 'Buy now');
+  await fill(page, 'Y', '220');
+  await add.click();
+  await expect(field(page, 'Text')).toBeFocused();
+  await expect(field(page, 'Text')).toHaveValue('New text');
   await fill(page, 'Text', 'Summer Sale');
-  const text = page.locator('.text-layer');
-  async function fits() {
-    await expect
-      .poll(() => text.evaluate((node) => node.scrollHeight <= node.clientHeight))
-      .toBe(true);
-  }
+  await field(page, 'Width').fill('');
+  await field(page, 'Width').pressSequentially('200');
+  await field(page, 'Width').press('Enter');
+  await expect(field(page, 'Width')).toHaveValue('200');
+  await expect(field(page, 'Height')).toHaveValue('40');
+  const lower = page.locator('.text-layer').first();
+  const upper = page.locator('.text-layer').nth(1);
+  await lower.click();
+  await expect(field(page, 'Text')).toHaveValue('Buy now');
+  await upper.click();
+  await expect(field(page, 'Text')).toHaveValue('Summer Sale');
   await fill(page, 'Font size', '64');
-  await fits();
-  await page.screenshot({ path: test.info().outputPath('text-layout.png') });
-  await fill(page, 'Width', '90');
-  await fits();
   await field(page, 'Font family').selectOption('Georgia');
   await button(page, 'Bold').click();
-  await fits();
+  await expect(upper).toHaveCSS('height', '40px');
+  await expect(upper).toHaveCSS('overflow', 'hidden');
   await button(page, 'Hide Summer Sale').click();
   await fill(page, 'Text', 'Hidden text\nwith several\nlines');
   await button(page, 'Show Hidden text with several lines').click();
-  await fits();
+  await expect(upper).toHaveCSS('height', '40px');
+  await fill(page, 'Height', '123');
+  await expect(upper).toHaveCSS('height', '123px');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('html-template-editor:v1')!).components[1]?.height,
+      ),
+    )
+    .toBe(123);
   await page.reload();
   await saved(page);
-  await fits();
+  await expect(upper).toHaveCSS('height', '123px');
+  await expect(upper).toHaveText('Hidden text with several lines');
+});
+
+test('discards invalid prefixes and cancels a numeric edit with Escape', async ({ page }) => {
+  await button(page, 'Add text').click();
+  await fill(page, 'Rotate', '-360');
+  const rotate = field(page, 'Rotate');
+  await rotate.fill('');
+  await rotate.pressSequentially('361');
+  await expect(rotate).toHaveAttribute('aria-invalid', 'true');
+  await rotate.press('Enter');
+  await expect(rotate).toHaveValue('-360');
+  await rotate.fill('90');
+  await rotate.press('Escape');
+  await expect(rotate).toHaveValue('-360');
+  await fill(page, 'Font size', '121');
+  await expect(field(page, 'Font size')).toHaveValue('24');
+  await button(page, 'Undo').click();
+  await expect(rotate).toHaveValue('0');
+});
+
+test('writes the journal and backup once for a 30-step drag', async ({ page }) => {
+  await button(page, 'Add image').click();
+  await fill(page, 'Y', '100');
+  const box = await page.locator('.template img').boundingBox();
+  await page.evaluate(() => {
+    const counts = { journal: 0, backup: 0 };
+    Object.assign(window, { counts });
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'journal') counts.journal++;
+      return put.apply(this, args);
+    };
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'html-template-editor:v1') counts.backup++;
+      setItem.call(this, key, value);
+    };
+  });
+  const writes = () =>
+    page.evaluate(
+      () => (window as Window & { counts: { journal: number; backup: number } }).counts,
+    );
+  await page.mouse.move(box!.x + 50, box!.y + 50);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 100, box!.y + 140, { steps: 30 });
+  await expect(field(page, 'Y')).toHaveValue('190');
+  expect(await writes()).toEqual({ journal: 0, backup: 0 });
+  await page.mouse.up();
+  await saved(page);
+  expect(await writes()).toEqual({ journal: 1, backup: 1 });
 });
 
 test('recovers the backup when the journal is missing', async ({ page }) => {

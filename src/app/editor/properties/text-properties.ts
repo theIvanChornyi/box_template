@@ -10,8 +10,7 @@ import { NumberField } from './number-field';
   styleUrl: './property-fields.css',
 })
 export class TextProperties {
-  private readonly primaryField =
-    viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('primaryField');
+  private readonly primaryField = viewChild<ElementRef<HTMLTextAreaElement>>('primaryField');
   focusPrimary(): void {
     this.primaryField()?.nativeElement.focus();
   }
@@ -19,15 +18,9 @@ export class TextProperties {
   protected readonly store = inject(EditorStore);
   protected readonly fonts = FONT_FAMILIES;
   protected readonly alignments: readonly TextLayer['textAlign'][] = ['left', 'center', 'right'];
-  protected begin(label: string): void {
-    this.store.beginEdit(label);
-  }
   protected focusText(event: FocusEvent): void {
-    this.begin('Edit text');
+    this.store.beginEdit('Edit text');
     if (this.layer().text === 'New text') (event.target as HTMLTextAreaElement).select();
-  }
-  protected finish(): void {
-    this.store.commitEdit();
   }
   protected update(patch: TextPatch): void {
     this.store.updateText(this.layer().id, patch);

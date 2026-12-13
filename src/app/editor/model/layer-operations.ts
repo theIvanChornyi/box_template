@@ -132,16 +132,6 @@ export function updateText(state: TemplateState, id: string, patch: TextPatch): 
   return replaceLayer(state, { ...layer, ...patch });
 }
 
-export function setTextGeometry(
-  state: TemplateState,
-  id: string,
-  geometry: ImageGeometry,
-): TemplateState {
-  const layer = state.components.find((item) => item.id === id);
-  if (layer?.type !== 'text') return state;
-  return replaceLayer(state, { ...layer, ...geometry });
-}
-
 /** Size changes use resizeImage so aspect-ratio constraints have a single implementation. */
 export function updateImage(
   state: TemplateState,

@@ -125,6 +125,7 @@ export class TemplateStage implements OnDestroy {
           : gesture.corner
             ? `Resize ${gesture.layer.type}`
             : 'Move layer',
+        'gesture',
       );
     }
     if (gesture.rotate) {
@@ -153,7 +154,7 @@ export class TemplateStage implements OnDestroy {
         delta,
       );
       if (gesture.layer.type === 'image') this.store.setImageGeometry(gesture.id, geometry);
-      else this.store.setTextGeometry(gesture.id, geometry);
+      else this.store.updateText(gesture.id, geometry);
     } else {
       const snapped = snapPosition(
         {
@@ -239,7 +240,7 @@ export class TemplateStage implements OnDestroy {
                 : Math.max(1, Math.round(layer.height)),
           };
           if (layer.type === 'image') this.store.setImageGeometry(gesture.id, geometry);
-          else this.store.setTextGeometry(gesture.id, geometry);
+          else this.store.updateText(gesture.id, geometry);
         }
       }
       this.store.commitEdit();

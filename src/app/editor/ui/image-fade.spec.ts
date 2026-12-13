@@ -1,3 +1,4 @@
+import { loadExample } from '../testing/example-template';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { App } from '../../app';
@@ -14,13 +15,6 @@ const plays: {
 
 beforeEach(() => {
   plays.length = 0;
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
   Object.defineProperty(Element.prototype, 'animate', {
     configurable: true,
     value: vi.fn(function (this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
@@ -33,14 +27,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'animate');
-  vi.unstubAllGlobals();
 });
 
 async function setup() {
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
-  store.initializeExample();
+  loadExample(store);
   store.select('example-coast');
   await fixture.whenStable();
   return { fixture, store };
@@ -115,6 +108,8 @@ describe('Image fade-in', () => {
       duration.dispatchEvent(new Event('input'));
       await fixture.whenStable();
     }
+    duration.dispatchEvent(new FocusEvent('blur'));
+    duration.dispatchEvent(new FocusEvent('focus'));
     duration.value = '1.5';
     duration.dispatchEvent(new Event('input'));
     await fixture.whenStable();

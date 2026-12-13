@@ -46,7 +46,7 @@ make build
 
 `make check` installs from the lockfile and runs formatting, TypeScript and the Vitest tests. `make build` installs and produces files in `dist/template-editor/browser/`. The underlying scripts are also available through pnpm (`pnpm test` runs in watch mode, `pnpm format` applies Prettier).
 
-On 13 December 2026, `make run`, `make check` and `make build` passed in a clean copy without `node_modules`, an Angular cache, a build directory, Git metadata or browser data. The first command installed 277 packages from the frozen lockfile using the local pnpm package store, then served the app on port 4200. The checks passed with **62 tests** and a production build. In a fresh Chrome context, the first document had zero layers and no visible history entries; adding text, saving and reloading restored the text and history. This verifies the clean-start scenario T15 in [the acceptance plan](docs/plan.md).
+For the clean-start procedure, see scenario T15 in [the acceptance plan](docs/plan.md).
 
 ### Browser regression checks
 
@@ -55,7 +55,7 @@ npx --yes pnpm@11.25.0 exec playwright install chromium
 npx --yes pnpm@11.25.0 test:e2e
 ```
 
-Playwright starts its own local server. The six scenarios cover signed keyboard input, active-field reload, text layout, missing-journal recovery, tab ownership, replacement confirmation, JSON round trip and continuous rotation. To use installed Google Chrome on macOS or Linux, run `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
+Playwright starts its own local server. The scenarios cover signed keyboard input, invalid values, active-field reload, fixed text height, write counts during a drag, missing-journal recovery, tab ownership, replacement confirmation, JSON round trip and continuous rotation. To use installed Google Chrome on macOS or Linux, run `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
 
 ## Try it
 
@@ -64,7 +64,7 @@ Playwright starts its own local server. The six scenarios cover signed keyboard 
 3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. In Layers, drag the dotted handle to change stacking order, use the ↑/↓ buttons, or click the eye to hide and show a layer. The Properties fields offer exact integer input and visible step buttons.
 4. Use **Undo** and **Redo**, or select any History row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`; **Import JSON** opens that file as a new document.
 
-Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, **Delete** removes the selected layer, and the arrow keys move it by 1 px per key event. Holding an arrow key creates one History step. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture; otherwise it clears the selection. Clicking empty space inside the banner clears the selection; clicks outside it keep the selection. **New blank** asks before replacing existing work and clears the document and its history after confirmation. Import asks before replacing existing work and also starts a fresh history; an invalid file leaves the current document intact and shows an error.
+Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, **Delete** removes the selected layer, and the arrow keys move it by 1 px per key event. Holding an arrow key creates one History step. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture or numeric edit. Otherwise it clears the selection. Clicking empty space inside the banner clears the selection; clicks outside it keep the selection. **New blank** asks before replacing existing work and clears the document and its history after confirmation. Import asks before replacing existing work and also starts a fresh history; an invalid file leaves the current document intact and shows an error.
 
 ## How the editor is built
 
@@ -78,7 +78,7 @@ Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** re
 | `src/app/editor/images/`               | Local file reading, image decoding and protection from stale loads                 |
 | `src/app/editor/persistence/`          | IndexedDB journal and assets, localStorage backup, JSON export and import          |
 
-A numeric field keeps its raw string locally, including an intermediate minus sign. Valid values update the preview immediately. Invalid drafts revert to the latest accepted value on blur. A valid change goes to `EditorStore`, which applies a typed immutable operation to `TemplateState`. Computed signals update the native DOM preview and both side panels from the same document. A drag, resize, rotation, slider gesture or field edit becomes one History entry when it finishes. Valid active edits also persist as one provisional recovery step, so reloading a focused field restores its latest saved value. The journal retains the latest 200 entries. Undo/Redo and History navigation select stored document states; a new edit after Undo replaces the future branch.
+A numeric field keeps its raw string locally, including an intermediate minus sign. Safe integers in range update the preview immediately. An invalid draft restores the layer as it was on focus, including linked dimensions. Blur or Enter clears the invalid input. Escape cancels the edit. A valid change goes to `EditorStore`, which applies a typed immutable operation to `TemplateState`. Computed signals update the native DOM preview and both side panels from the same document. A drag, resize, rotation, slider gesture or field edit becomes one History entry when it finishes. The journal retains the latest 200 entries. Undo/Redo and History navigation select stored document states; a new edit after Undo replaces the future branch.
 
 `TemplateState.components` is ordered **bottom to top**. The last component is the frontmost DOM layer. Layers displays the same collection in reverse, so its top row is visually on top. The selected layer ID, transient guides, form drafts, playback objects and storage status are editor state; they are not part of exported JSON. Selection resets on reload.
 
@@ -86,11 +86,13 @@ Layer visibility is stored with each layer and included in JSON export. A hidden
 
 ## Storage and recovery
 
+Field edits save after 300 ms of inactivity or immediately on commit. The editor reuses a saved draft on blur. Dragging, resizing, rotating, moving with arrow keys and changing opacity save only when the gesture ends. Reloading before “Saved locally” may lose the latest changes.
+
 IndexedDB stores the full History journal, its current position and uploaded image data. Uploaded files are referenced by a content hash, so moving or editing a layer does not duplicate the file. A history snapshot, including any active provisional step, and its required assets are written together. “Saved locally” appears after the latest write succeeds.
 
-After a successful journal write, localStorage receives a separate backup of the **current document only**. A valid IndexedDB journal takes priority. If the journal cannot be read or is missing while a backup exists, the editor remains usable in memory, shows an error and offers **Retry**; if a valid backup exists, **Restore backup** starts a new one-entry history from that document. Export JSON uses the current in-memory document even when saving fails. Older saved text layers are upgraded with height and rotation defaults on read; an untouched example automatically saved by an early build is replaced with a blank first document.
+After a successful journal write, localStorage receives a separate backup of the **current document only**. A valid IndexedDB journal takes priority. If the journal cannot be read or is missing while a valid backup exists, the editor remains usable in memory, shows an error and offers **Retry**; if a valid backup exists, **Restore backup** starts a new one-entry history from that document. An unreadable backup alone leaves IndexedDB usable. It is replaced on the next successful edit. Export JSON uses the current in-memory document even when saving fails. Older saved text layers are upgraded with height and rotation defaults on read; an untouched example automatically saved by an early build is replaced with a blank first document.
 
-Text height is a minimum. Editing text, width or typography grows the block as needed to keep its content visible. A manually reduced height cannot hide text. The container still clips content outside its 300 × 600 bounds.
+New text blocks are 40 px tall. Change Height or drag a corner to resize them. Editing text, width or typography leaves height unchanged. Overflow is clipped in the preview and the complete text remains editable. The container still clips content outside its 300 × 600 bounds.
 
 Modern browsers use Web Locks to allow one saving tab per origin. A second tab displays a warning and cannot overwrite the journal or restore a backup. Close the first tab and select Retry in the second before making edits. Browsers without Web Locks should be used with one tab only.
 

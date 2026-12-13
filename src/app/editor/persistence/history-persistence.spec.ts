@@ -1,3 +1,4 @@
+import { loadExample } from '../testing/example-template';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { App } from '../../app';
@@ -44,17 +45,6 @@ class ControlledBackup implements TemplateBackup {
   }
 }
 
-beforeEach(() => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-});
-afterEach(() => vi.unstubAllGlobals());
-
 async function setup(repository: ControlledRepository, backup = new ControlledBackup()) {
   TestBed.configureTestingModule({
     providers: [
@@ -83,6 +73,7 @@ describe('History persistence queue', () => {
     const { fixture, persistence, store } = await setup(repository, backup);
     expect(persistence.status()).toBe('unavailable');
     expect(persistence.canRestoreBackup()).toBe(true);
+    expect(backup.reads).toBe(1);
     expect(repository.writes).toHaveLength(0);
     expect(backup.writes).toHaveLength(0);
     persistence.restoreBackup();
@@ -95,7 +86,7 @@ describe('History persistence queue', () => {
   it('replaces only an untouched auto-created example with an empty first document', async () => {
     const repository = new ControlledRepository();
     const old = new EditorStore();
-    old.initializeExample();
+    loadExample(old);
     repository.readResult = Promise.resolve(old.historySnapshot());
     const { store } = await setup(repository);
     expect(store.template().components).toHaveLength(0);
@@ -107,7 +98,7 @@ describe('History persistence queue', () => {
   it('saves active edits as one recovery step and marks only the latest transaction saved', async () => {
     const repository = new ControlledRepository();
     const original = new EditorStore();
-    original.initializeExample();
+    loadExample(original);
     original.updateImage('example-coast', { x: 19 });
     repository.readResult = Promise.resolve(original.historySnapshot());
     const { fixture, store, persistence, backup } = await setup(repository);
@@ -129,7 +120,9 @@ describe('History persistence queue', () => {
     store.updateText('example-title', { text: 'New title' });
     await fixture.whenStable();
     expect(store.hasUncommittedChange()).toBe(true);
-    expect(repository.writes).toHaveLength(2);
+    expect(repository.writes).toHaveLength(1);
+    expect(persistence.status()).toBe('saving');
+    await vi.waitFor(() => expect(repository.writes).toHaveLength(2));
     const recovered = new EditorStore();
     recovered.restore(repository.writes[1].snapshot);
     expect(recovered.template().components[1]).toMatchObject({ text: 'New title' });
@@ -154,10 +147,117 @@ describe('History persistence queue', () => {
     expect(persistence.status()).toBe('saved');
   });
 
+  it('does not rewrite a saved draft on blur and rolls it back on invalid input', async () => {
+    const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.add('text');
+    repository.readResult = Promise.resolve(original.historySnapshot());
+    const { fixture, store, backup } = await setup(repository);
+    const id = original.selectedId()!;
+    store.beginEdit('Rotate text');
+    store.updateText(id, { rotate: -90 });
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(repository.writes).toHaveLength(1));
+    repository.writes[0].resolve();
+    await fixture.whenStable();
+    store.commitEdit();
+    await fixture.whenStable();
+    expect(repository.writes).toHaveLength(1);
+    expect(backup.writes).toHaveLength(1);
+
+    store.beginEdit('Rotate text');
+    store.updateText(id, { rotate: 36 });
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(repository.writes).toHaveLength(2));
+    repository.writes[1].resolve();
+    await fixture.whenStable();
+    store.resetEdit();
+    store.commitEdit();
+    await fixture.whenStable();
+    expect(repository.writes).toHaveLength(3);
+    expect(repository.writes[2].snapshot).toEqual(store.historySnapshot());
+    repository.writes[2].resolve();
+    await fixture.whenStable();
+    expect(backup.writes.at(-1)?.components[0]).toMatchObject({ rotate: -90 });
+  });
+
+  it('keeps a damaged backup on startup and can still save new work', async () => {
+    const repository = new ControlledRepository();
+    const backup = new ControlledBackup();
+    vi.spyOn(backup, 'read').mockImplementation(() => {
+      throw new Error('Damaged backup');
+    });
+    const { fixture, store, persistence } = await setup(repository, backup);
+    expect(persistence.backupError()).toContain('Damaged');
+    expect(repository.writes).toHaveLength(0);
+    expect(backup.writes).toHaveLength(0);
+    store.add('text');
+    await fixture.whenStable();
+    repository.writes[0].resolve();
+    await fixture.whenStable();
+    expect(persistence.status()).toBe('saved');
+    expect(persistence.backupError()).toBe('');
+    expect(backup.writes).toEqual([store.template()]);
+  });
+
+  it('resets the debounce on input and cancels outstanding timers on rollback and commit', async () => {
+    const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.add('text');
+    repository.readResult = Promise.resolve(original.historySnapshot());
+    const { fixture, store, persistence } = await setup(repository);
+    const id = original.selectedId()!;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      store.beginEdit('Rotate text');
+      for (const rotate of [3, 36]) {
+        store.updateText(id, { rotate });
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(repository.writes).toHaveLength(0);
+      }
+      store.resetEdit();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(350);
+      expect(repository.writes).toHaveLength(0);
+      expect(persistence.status()).toBe('saved');
+      store.updateText(id, { rotate: 10 });
+      fixture.detectChanges();
+      store.commitEdit();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(repository.writes).toHaveLength(1);
+      repository.writes[0].resolve();
+      await vi.advanceTimersByTimeAsync(350);
+      expect(repository.writes).toHaveLength(1);
+      expect(persistence.status()).toBe('saved');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never saves a paused or cancelled gesture', async () => {
+    const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.add('text');
+    repository.readResult = Promise.resolve(original.historySnapshot());
+    const { fixture, store, persistence, backup } = await setup(repository);
+    store.beginEdit('Move layer', 'gesture');
+    store.updateText(original.selectedId()!, { x: 80 });
+    await fixture.whenStable();
+    expect(persistence.status()).toBe('saving');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    store.cancelEdit();
+    await fixture.whenStable();
+    expect(persistence.status()).toBe('saved');
+    expect(repository.writes).toHaveLength(0);
+    expect(backup.writes).toHaveLength(0);
+  });
+
   it('retries failed writes without losing the in-memory history', async () => {
     const repository = new ControlledRepository();
     const original = new EditorStore();
-    original.initializeExample();
+    loadExample(original);
     original.updateImage('example-coast', { x: 19 });
     repository.readResult = Promise.resolve(original.historySnapshot());
     const { fixture, store, persistence } = await setup(repository);
@@ -189,7 +289,7 @@ describe('History persistence queue', () => {
     expect(store.template().components).toHaveLength(0);
     expect(repository.writes).toHaveLength(0);
     const restored = new EditorStore();
-    restored.initializeExample();
+    loadExample(restored);
     restored.newBlank();
     repository.readResult = Promise.resolve(restored.historySnapshot());
     await persistence.retry();
@@ -203,7 +303,7 @@ describe('History persistence queue', () => {
   it('writes only the position when navigating existing history', async () => {
     const repository = new ControlledRepository();
     const original = new EditorStore();
-    original.initializeExample();
+    loadExample(original);
     original.updateImage('example-coast', { x: 19 });
     repository.readResult = Promise.resolve(original.historySnapshot());
     const { fixture, store, persistence } = await setup(repository);
@@ -221,7 +321,7 @@ describe('History persistence queue', () => {
   it('prefers a valid journal and keeps it saved when the backup write fails', async () => {
     const repository = new ControlledRepository();
     const original = new EditorStore();
-    original.initializeExample();
+    loadExample(original);
     original.updateImage('example-coast', { x: 19 });
     repository.readResult = Promise.resolve(original.historySnapshot());
     const backup = new ControlledBackup();
@@ -242,7 +342,7 @@ describe('History persistence queue', () => {
     const repository = new ControlledRepository();
     repository.readResult = Promise.reject(new Error('Invalid journal'));
     const previous = new EditorStore();
-    previous.initializeExample();
+    loadExample(previous);
     previous.updateText('example-title', { text: 'Recovered title' });
     const backup = new ControlledBackup();
     backup.value = previous.template();

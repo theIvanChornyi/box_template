@@ -1,3 +1,4 @@
+import { loadExample } from './editor/testing/example-template';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { App } from './app';
@@ -5,25 +6,13 @@ import { Editor } from './editor/editor';
 import { EditorStore } from './editor/editor-store';
 
 describe('Editor interactions', () => {
-  beforeEach(() => {
-    // Layout is verified in Chrome. jsdom has no ResizeObserver implementation.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    );
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
   async function setup(blank = true) {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const screen = fixture.nativeElement as HTMLElement;
     const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
     if (!blank) {
-      store.initializeExample();
+      loadExample(store);
       await fixture.whenStable();
     }
     return { fixture, screen, store };
