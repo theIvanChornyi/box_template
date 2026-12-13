@@ -108,7 +108,7 @@ describe('Editor interactions', () => {
     expect(store.selectedId()).toBeNull();
     expect(screen.querySelector('.selection-frame')).toBeNull();
   });
-  it('clears selection outside the banner but keeps it for controls', async () => {
+  it('keeps selection when clicking outside the banner', async () => {
     const { fixture, screen, store } = await setup();
     click(screen, 'Add text');
     await fixture.whenStable();
@@ -116,10 +116,9 @@ describe('Editor interactions', () => {
     screen.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')!.click();
     expect(store.selectedId()).toBe(id);
     screen.querySelector<HTMLElement>('.stage')!.click();
-    expect(store.selectedId()).toBeNull();
-    store.select(id);
+    expect(store.selectedId()).toBe(id);
     document.body.click();
-    expect(store.selectedId()).toBeNull();
+    expect(store.selectedId()).toBe(id);
     expect(store.history().at(-1)?.label).toBe('Add text');
   });
 

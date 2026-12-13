@@ -29,7 +29,6 @@ import { importTemplateFile } from './persistence/import-template';
   host: {
     '(document:keydown)': 'onKeydown($event)',
     '(document:keyup)': 'onKeyup($event)',
-    '(document:click)': 'onDocumentClick($event)',
     '(window:blur)': 'finishKeyboardMove()',
   },
 })
@@ -123,17 +122,6 @@ export class Editor {
   protected endLayerDrag(): void {
     this.draggedLayerId.set(null);
     this.dropTarget.set(null);
-  }
-  protected onDocumentClick(event: MouseEvent): void {
-    const target = event.target;
-    if (!(target instanceof Element) || !this.store.selectedId()) return;
-    if (
-      target.closest(
-        '.stage-paper, button, input, textarea, select, label, a, .layer-row, .history-entry',
-      )
-    )
-      return;
-    this.store.select(null);
   }
   protected onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
