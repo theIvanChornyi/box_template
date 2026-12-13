@@ -98,10 +98,11 @@
         <app-editor-panel
           heading="Layers"
           icon="layers"
+          [paged]="true"
           [hint]="store.layers().length + (store.layers().length === 1 ? ' layer' : ' layers')"
         >
           <div class="layer-list">
-            @for (layer of store.layers(); track layer.id; let index = $index) {
+            @for (layer of visibleLayers(); track layer.id; let index = $index) {
               <div
                 class="layer-row"
                 [class.active]="store.selectedId() === layer.id"
@@ -146,7 +147,7 @@
                   </button>
                   <button
                     class="small-button"
-                    [disabled]="index === 0"
+                    [disabled]="layerPage() * pageSize + index === 0"
                     (click)="store.move(layer.id, 'up')"
                     [attr.aria-label]="'Move up ' + layerName(layer)"
                     title="Move up"
@@ -155,7 +156,7 @@
                   </button>
                   <button
                     class="small-button"
-                    [disabled]="index === store.layers().length - 1"
+                    [disabled]="layerPage() * pageSize + index === store.layers().length - 1"
                     (click)="store.move(layer.id, 'down')"
                     [attr.aria-label]="'Move down ' + layerName(layer)"
                     title="Move down"
@@ -180,10 +181,30 @@
               </div>
             }
           </div>
+          <nav panel-footer class="panel-pagination" aria-label="Layers pages">
+            <button
+              type="button"
+              aria-label="Previous layers page"
+              [disabled]="layerPage() === 0"
+              (click)="layerPage.set(layerPage() - 1)"
+            >
+              ‹
+            </button>
+            <span>Page {{ layerPage() + 1 }} of {{ layerPageCount() }}</span>
+            <button
+              type="button"
+              aria-label="Next layers page"
+              [disabled]="layerPage() >= layerPageCount() - 1"
+              (click)="layerPage.set(layerPage() + 1)"
+            >
+              ›
+            </button>
+          </nav>
         </app-editor-panel>
         <app-editor-panel
           heading="History"
           icon="history"
+          [paged]="true"
           [hint]="
             store.history().length - 1 + (store.history().length === 2 ? ' change' : ' changes')
           "
@@ -192,12 +213,12 @@
             @if (store.history().length === 1 && !store.template().components.length) {
               <li class="empty-history">No changes yet</li>
             } @else {
-              @for (entry of store.history(); track entry.id; let index = $index) {
+              @for (entry of visibleHistory(); track entry.id; let index = $index) {
                 <li [appRevealActive]="entry.id === store.currentEntryId()">
                   <button
                     class="history-entry"
                     [class.current]="entry.id === store.currentEntryId()"
-                    [class.future]="index > store.historyPosition()"
+                    [class.future]="historyPage() * pageSize + index > store.historyPosition()"
                     [attr.aria-current]="entry.id === store.currentEntryId() ? 'step' : null"
                     (click)="store.jumpTo(entry.id)"
                   >
@@ -211,6 +232,25 @@
               }
             }
           </ol>
+          <nav panel-footer class="panel-pagination" aria-label="History pages">
+            <button
+              type="button"
+              aria-label="Previous history page"
+              [disabled]="historyPage() === 0"
+              (click)="historyPage.set(historyPage() - 1)"
+            >
+              ‹
+            </button>
+            <span>Page {{ historyPage() + 1 }} of {{ historyPageCount() }}</span>
+            <button
+              type="button"
+              aria-label="Next history page"
+              [disabled]="historyPage() >= historyPageCount() - 1"
+              (click)="historyPage.set(historyPage() + 1)"
+            >
+              ›
+            </button>
+          </nav>
         </app-editor-panel>
       </aside>
       <section class="stage" aria-label="Template workspace">

@@ -221,3 +221,42 @@ test('rotates continuously past 360 degrees', async ({ page }) => {
   await button(page, 'Undo').click();
   await expect(field(page, 'Rotate')).toHaveValue('350');
 });
+
+test('paginates layers and history while keeping panels inside the workspace', async ({ page }) => {
+  const addText = page.locator('.toolbar').getByRole('button', { name: 'Add text' });
+  for (let index = 0; index < 10; index++) await addText.click();
+  await expect(page.getByRole('navigation', { name: 'Layers pages' })).toContainText('Page 1 of 3');
+  await expect(page.getByRole('navigation', { name: 'History pages' })).toContainText(
+    'Page 3 of 3',
+  );
+  await button(page, 'Next layers page').click();
+  await button(page, 'Next layers page').click();
+  await expect(page.locator('.layer-row')).toHaveCount(2);
+  await button(page, 'Previous layers page').click();
+  await expect(page.locator('.layer-row')).toHaveCount(4);
+  await button(page, 'Previous history page').click();
+  await expect(page.locator('.history-entry')).toHaveCount(4);
+  await page.setViewportSize({ width: 1080, height: 700 });
+  const panels = await page.locator('app-editor-panel').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const panel = node.querySelector('.panel')!;
+      const content = node.querySelector('.panel-content')!;
+      const footer = node.querySelector('footer');
+      const panelBox = panel.getBoundingClientRect();
+      const contentBox = content.getBoundingClientRect();
+      const footerBox = footer?.getBoundingClientRect();
+      return {
+        contentFits: content.scrollHeight <= content.clientHeight,
+        contentInside: contentBox.bottom <= panelBox.bottom,
+        footerInside: !footerBox || footerBox.bottom <= panelBox.bottom,
+      };
+    }),
+  );
+  for (const panel of panels) {
+    expect(panel.contentInside).toBe(true);
+    expect(panel.footerInside).toBe(true);
+  }
+  expect(panels[0].contentFits).toBe(true);
+  expect(panels[1].contentFits).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('columns.png'), fullPage: true });
+});

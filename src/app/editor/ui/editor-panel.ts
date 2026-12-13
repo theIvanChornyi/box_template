@@ -15,9 +15,17 @@ import { Icon, IconName } from './icon';
           <span class="panel-hint">{{ hint() }}</span>
         }
       </header>
-      <div class="panel-content" tabindex="0" [attr.aria-label]="heading() + ' content'">
+      <div
+        class="panel-content"
+        [class.paged]="paged()"
+        [attr.tabindex]="paged() ? null : 0"
+        [attr.aria-label]="heading() + ' content'"
+      >
         <ng-content />
       </div>
+      @if (paged()) {
+        <footer><ng-content select="[panel-footer]" /></footer>
+      }
     </section>
   `,
   styles: `
@@ -58,7 +66,18 @@ import { Icon, IconName } from './icon';
       overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-gutter: stable;
-      padding: 16px 12px 16px 20px;
+      margin: 8px 8px 8px 0;
+      padding: 8px 8px 8px 20px;
+    }
+    .panel-content.paged {
+      overflow: visible;
+      margin: 0;
+      padding: 12px 16px;
+    }
+    footer {
+      flex: 0 0 auto;
+      border-top: 1px solid var(--line);
+      padding: 6px 16px;
     }
   `,
 })
@@ -66,4 +85,5 @@ export class EditorPanel {
   readonly heading = input.required<string>();
   readonly icon = input<IconName>();
   readonly hint = input<string>();
+  readonly paged = input(false);
 }

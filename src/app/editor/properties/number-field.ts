@@ -23,7 +23,7 @@ import { EditorStore } from '../editor-store';
           [disabled]="disabled()"
           (focus)="begin()"
           (input)="change($event)"
-          (blur)="finish()"
+          (blur)="finish($event)"
           (keydown.enter)="confirm($event)"
           (keydown.escape)="cancel($event)"
           (keydown.arrowup)="$event.preventDefault(); step(1)"
@@ -67,6 +67,7 @@ export class NumberField {
   readonly edited = output<number>();
   readonly errorId = `number-error-${crypto.randomUUID()}`;
   private readonly draft = signal<string | null>(null);
+  private initialDisplay = '';
   protected readonly Number = Number;
   protected readonly display = computed(() => this.draft() ?? String(Math.round(this.value())));
   protected readonly error = computed(() => {
@@ -79,7 +80,8 @@ export class NumberField {
     return 'Enter a whole number';
   });
   protected begin(): void {
-    this.draft.set(String(Math.round(this.value())));
+    this.initialDisplay = String(Math.round(this.value()));
+    this.draft.set(this.initialDisplay);
     this.store.beginEdit(this.editLabel());
   }
   protected change(event: Event): void {
@@ -89,7 +91,10 @@ export class NumberField {
     if (value === null) this.store.resetEdit();
     else this.edited.emit(value);
   }
-  protected finish(): void {
+  protected finish(event: Event): void {
+    const draft = this.draft();
+    if (draft !== null && this.parse(draft) === null)
+      (event.target as HTMLInputElement).value = this.initialDisplay;
     this.draft.set(null);
     this.store.commitEdit();
   }
@@ -99,6 +104,8 @@ export class NumberField {
   protected cancel(event: Event): void {
     event.preventDefault();
     this.store.cancelEdit();
+    this.draft.set(null);
+    (event.target as HTMLInputElement).value = this.initialDisplay;
     this.confirm(event);
   }
   protected step(direction: number): void {
