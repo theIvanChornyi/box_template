@@ -23,6 +23,7 @@ export class Editor {
   protected readonly store = inject(EditorStore);
   protected readonly template = this.store.template;
   protected readonly persistence = inject(HistoryPersistence);
+  protected readonly sources = inject(ImageSource);
   constructor() {
     void this.persistence.initialize();
   }

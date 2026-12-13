@@ -1,6 +1,6 @@
 # HTML Template Editor
 
-An Angular editor for fixed-size HTML templates. P1–P8 are implemented, including the example document (P3b). The editor opens with a four-layer Amalfi illustration. Add images and text, select and reorder layers, edit all text properties, clear the document with New blank, undo/redo actions and navigate history. Drag either layer type with center and edge snapping guides, and resize images with four corner handles. Images also support linked dimensions, position, rotation, opacity, HTTP(S) URLs, local PNG/JPEG/WebP files and live fade-in animation. Completed history steps and the current position survive a reload through IndexedDB. Export JSON downloads the current document, and localStorage keeps a separate document-only backup.
+An Angular editor for fixed-size HTML templates. P1–P9 are implemented, including the example document (P3b). The editor opens with a four-layer Amalfi illustration. Add images and text, select and reorder layers, edit all text properties, clear the document with New blank, undo/redo actions and navigate history. Drag either layer type with center and edge snapping guides, and resize images with four corner handles. Images also support linked dimensions, position, rotation, opacity, HTTP(S) URLs, local PNG/JPEG/WebP files and live fade-in animation. Completed history steps and the current position survive a reload through IndexedDB. Export JSON downloads the current document, and localStorage keeps a separate document-only backup.
 
 ## Setup
 
@@ -43,7 +43,7 @@ The preview is a native `div` sized from the document to 300 × 600 CSS pixels w
 
 ## Current verification
 
-There are 55 tests covering layer operations, rotated resize geometry, snapping thresholds, history grouping and persistence, backup validation, no-op edits, branching, selection, keyboard interactions, image/text properties, fade-in playback, concurrent image requests and the example document. Chrome checks verified native DOM layers, stacking order, selection, Delete, Undo/Redo, history branching and independent overflow. Layout checks cover 1440 × 900 and 1280 × 720. Full editor acceptance remains scheduled in `docs/plan.md`.
+There are 59 tests covering layer operations, rotated resize geometry, snapping thresholds, history grouping and persistence, backup validation, no-op edits, branching, selection, keyboard interactions, image/text properties, fade-in playback, concurrent image requests and the example document. Chrome checks verified native DOM layers, stacking order, selection, Delete, Undo/Redo, history branching and independent overflow. Layout checks cover 1440 × 900 and 1280 × 720. Editor acceptance is recorded in `docs/acceptance.md`; a clean-install check remains for P10.
 
 Use ⌘Z / Ctrl+Z to undo and ⇧⌘Z / Ctrl+Shift+Z to redo outside editable fields. Delete removes the selected layer. Clicking a History row restores that state. A new action after Undo replaces future actions.
 
@@ -61,4 +61,4 @@ Chrome checks cover the downloaded JSON for an empty template and a document wit
 
 Image loading errors preserve the last working source. Replacing a source keeps the current width and derives height from its natural ratio while aspect lock is enabled. With the lock disabled both dimensions are retained. Width may increase to keep height at least 1 px for a very wide source. Uploaded files become data URLs in the document and stay in the browser. External image URLs are fetched by the browser.
 
-Next milestone is P9 (full acceptance and UI fixes). AI-assisted layout is deferred until the main editor is complete.
+Next milestone is P10 (clean-install verification and final README review). AI-assisted layout is deferred until the main editor is complete.

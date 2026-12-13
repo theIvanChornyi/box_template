@@ -39,6 +39,7 @@ export class TemplateStage implements OnDestroy {
   readonly template = input.required<TemplateState>();
   readonly selected = input<Layer | null>(null);
   readonly selectLayer = output<string | null>();
+  readonly imageError = output<{ id: string; src: string }>();
   protected readonly corners: readonly Corner[] = ['nw', 'ne', 'se', 'sw'];
   protected readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   protected readonly frameHeight = signal(0);
@@ -76,6 +77,12 @@ export class TemplateStage implements OnDestroy {
   }
   private startGesture(layer: Layer, corner: Corner | null, event: PointerEvent): void {
     if (event.button !== 0 || event.isPrimary === false || this.gesture) return;
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      (active.matches('input, textarea, select') || active.isContentEditable)
+    )
+      active.blur();
     event.preventDefault();
     event.stopPropagation();
     this.selectLayer.emit(layer.id);

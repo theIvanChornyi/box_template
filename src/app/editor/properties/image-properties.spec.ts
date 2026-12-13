@@ -84,4 +84,21 @@ describe('Image properties', () => {
     store.undo();
     expect(store.selectedLayer()).toMatchObject({ opacity: 1 });
   });
+  it('does not record a slider gesture that returns to its starting value', async () => {
+    const { fixture, store, field } = await setup();
+    store.updateImage('example-coast', { rotate: 10 });
+    store.undo();
+    const entries = store.history();
+    const opacity = field('Opacity');
+    opacity.dispatchEvent(new FocusEvent('focus'));
+    for (const value of ['60', '100']) {
+      opacity.value = value;
+      opacity.dispatchEvent(new Event('input'));
+    }
+    opacity.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(store.history()).toBe(entries);
+    expect(store.canRedo()).toBe(true);
+    expect(store.selectedLayer()).toMatchObject({ opacity: 1 });
+  });
 });

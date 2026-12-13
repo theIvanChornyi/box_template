@@ -35,6 +35,7 @@
             [appImageFade]="layer.animation"
             [baseOpacity]="layer.opacity"
             (pointerdown)="startMove(layer, $event)"
+            (error)="imageError.emit({ id: layer.id, src: layer.src })"
             (click)="$event.stopPropagation(); selectLayer.emit(layer.id)"
           />
         } @else {
@@ -69,13 +70,12 @@
       >
         @if (layer.type === 'image') {
           @for (corner of corners; track corner) {
-            <button
-              type="button"
+            <span
               [class]="'resize-handle ' + corner"
-              [attr.aria-label]="'Resize ' + corner"
+              aria-hidden="true"
               (pointerdown)="startResize(layer, corner, $event)"
               (click)="$event.stopPropagation()"
-            ></button>
+            ></span>
           }
         }
       </div>

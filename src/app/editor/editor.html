@@ -165,6 +165,7 @@
           [template]="template()"
           [selected]="store.selectedLayer()"
           (selectLayer)="store.select($event)"
+          (imageError)="sources.reportDisplayError($event.id, $event.src)"
         />
       </section>
       <aside class="properties" aria-label="Inspector">

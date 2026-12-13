@@ -38,6 +38,14 @@ export class ImageSource implements OnDestroy {
   status(id: string): SourceStatus {
     return this.statuses()[id] ?? IDLE;
   }
+  reportDisplayError(id: string, src: string): void {
+    const layer = this.store.template().components.find((item) => item.id === id);
+    if (layer?.type !== 'image' || layer.src !== src || this.status(id).loading) return;
+    this.setStatus(id, {
+      ...this.status(id),
+      error: 'This image is unavailable. Replace its source to continue.',
+    });
+  }
   url(id: string, value: string): Promise<void> {
     return this.load(id, '', (signal) => {
       let url: URL;

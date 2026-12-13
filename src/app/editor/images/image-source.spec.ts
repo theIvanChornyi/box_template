@@ -140,4 +140,18 @@ describe('Image source requests', () => {
     await next;
     expect(store.template()).toBe(old);
   });
+  it('reports an unavailable displayed source only for the current image', () => {
+    const { store, source, id } = setup();
+    const current = store.selectedLayer();
+    expect(current?.type).toBe('image');
+    const src = current!.type === 'image' ? current!.src : '';
+    source.reportDisplayError(id, 'old-source');
+    expect(source.status(id).error).toBe('');
+    source.reportDisplayError(id, src);
+    expect(source.status(id).error).toContain('unavailable');
+    store.newBlank();
+    TestBed.tick();
+    source.reportDisplayError(id, src);
+    expect(source.status(id).error).toBe('');
+  });
 });

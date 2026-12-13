@@ -23,7 +23,8 @@ function snapAxis(
   let offset = 0;
   let guide: number | null = null;
   let nearest = SNAP_DISTANCE + 1;
-  for (let index = 0; index < 3; index++) {
+  // On equal corrections prefer the center, then the starting edge.
+  for (const index of [1, 0, 2]) {
     const correction = targets[index] - positions[index];
     if (Math.abs(correction) < nearest && Math.abs(correction) <= SNAP_DISTANCE) {
       nearest = Math.abs(correction);

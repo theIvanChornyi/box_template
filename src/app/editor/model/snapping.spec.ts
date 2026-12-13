@@ -49,4 +49,13 @@ describe('Canvas snapping', () => {
     expect(result.guideX).toBe(0);
     expect(result.guideY).toBe(0);
   });
+
+  it('prefers the center when a full-size layer matches all three lines', () => {
+    expect(snapPosition({ x: 0, y: 0, width: 300, height: 600, rotate: 0 }, canvas)).toEqual({
+      x: 0,
+      y: 0,
+      guideX: 150,
+      guideY: 300,
+    });
+  });
 });

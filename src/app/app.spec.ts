@@ -120,4 +120,22 @@ describe('Editor interactions', () => {
     expect(store.canRedo()).toBe(false);
     expect(store.template().components.every((layer) => layer.type === 'image')).toBe(true);
   });
+  it('commits an active text field and releases its focus when selecting the canvas', async () => {
+    const { fixture, screen, store } = await setup(false);
+    const field = screen.querySelector<HTMLTextAreaElement>('textarea')!;
+    field.focus();
+    field.value = 'Updated title';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    const layer = screen.querySelector<HTMLElement>('[data-layer-id="example-title"]')!;
+    layer.setPointerCapture = vi.fn();
+    layer.hasPointerCapture = vi.fn(() => false);
+    layer.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }));
+    layer.dispatchEvent(new MouseEvent('pointerup', { button: 0, bubbles: true }));
+    await fixture.whenStable();
+    expect(document.activeElement).not.toBe(field);
+    expect(store.history()).toHaveLength(2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+    expect(store.template().components.some((item) => item.id === 'example-title')).toBe(false);
+  });
 });
