@@ -1,0 +1,9 @@
+services:
+  - type: web
+    runtime: static
+    name: box-template-editor
+    buildCommand: npx --yes pnpm@11.25.0 install --frozen-lockfile && npx --yes pnpm@11.25.0 build
+    staticPublishPath: dist/template-editor/browser
+    envVars:
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
