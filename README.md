@@ -4,13 +4,36 @@ A browser-based Angular editor for a 300 × 600 HTML banner. Add text and images
 
 ## Run locally
 
-Use Node.js **26.x** (`.node-version` records the tested 26.12.1), or **24.15+**, and `make`. npm comes with Node.js. The Makefile downloads the pinned pnpm 11.25.0 through `npx`, installs dependencies from the lockfile and starts the dev server; no global pnpm installation is required.
+Use Git and Node.js **26.x** (`.node-version` records the tested 26.12.1), or **24.15+**. Access to this private repository is required. npm comes with Node.js. The Makefile gets the pinned pnpm 11.25.0 through `npx`; no global pnpm installation is required.
+
+```sh
+git clone https://github.com/theIvanChornyi/box_template.git
+cd box_template
+```
+
+### Install `make` if needed
+
+- **macOS:** run `xcode-select --install` in Terminal and complete the installer dialog. This installs [Apple's Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/), which include `make`.
+- **Ubuntu / Debian:** run `sudo apt update` followed by `sudo apt install make`. See [Ubuntu's package instructions](https://ubuntu.com/os/docs/latest/how-to/software/packages/package-management/).
+- **Fedora:** run `sudo dnf install make`. See the Fedora [make package](https://packages.fedoraproject.org/pkgs/make/make/).
+- **Windows:** use [WSL with Ubuntu](https://learn.microsoft.com/en-us/windows/wsl/install). In **Administrator PowerShell**, run `wsl --install -d Ubuntu` and restart if prompted. Install a supported Node.js version **inside Ubuntu**, then run `sudo apt update` and `sudo apt install make` there. Clone and run the project inside the Ubuntu terminal. The no-`make` commands below also work directly in PowerShell if Node.js is installed on Windows.
+
+For the Makefile route, check that `node --version`, `npm --version` and `make --version` work before starting.
 
 ```sh
 make run
 ```
 
-Open <http://127.0.0.1:4200/>. No API key or server configuration is needed. If `make` is unavailable, run `npx --yes pnpm@11.25.0 install --frozen-lockfile` and then `npx --yes pnpm@11.25.0 dev`.
+Open <http://127.0.0.1:4200/>. No API key or server configuration is needed.
+
+### Without the Makefile
+
+These commands work from the project root in Terminal, a Linux shell or PowerShell. They still use the project's pnpm lockfile, while `npx` obtains pnpm automatically:
+
+```sh
+npx --yes pnpm@11.25.0 install --frozen-lockfile
+npx --yes pnpm@11.25.0 dev
+```
 
 ## Checks and build
 
