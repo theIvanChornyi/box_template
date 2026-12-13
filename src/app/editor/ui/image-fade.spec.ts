@@ -40,6 +40,39 @@ async function setup() {
 }
 
 describe('Image fade-in', () => {
+  it('restarts visible fades together without changing history or selection', async () => {
+    const { fixture, store } = await setup();
+    const replay = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="Replay all animations"]',
+    )!;
+    expect(replay.disabled).toBe(true);
+    store.updateImage('example-coast', {
+      animation: { type: 'fade-in', duration: 800, delay: 0 },
+    });
+    store.toggleVisibility('example-coast');
+    await fixture.whenStable();
+    expect(replay.disabled).toBe(true);
+    store.toggleVisibility('example-coast');
+    store.add('image');
+    store.updateImage(store.selectedId()!, {
+      animation: { type: 'fade-in', duration: 300, delay: 500 },
+    });
+    store.add('image');
+    await fixture.whenStable();
+    expect(replay.disabled).toBe(false);
+    const history = store.historySnapshot();
+    const selection = store.selectedId();
+    expect(plays).toHaveLength(2);
+    replay.click();
+    await fixture.whenStable();
+    expect(plays).toHaveLength(4);
+    expect(plays[0].cancel).toHaveBeenCalledOnce();
+    expect(plays[1].cancel).toHaveBeenCalledOnce();
+    expect(plays.slice(2).map((play) => play.options.delay)).toEqual([0, 500]);
+    expect(store.historySnapshot()).toBe(history);
+    expect(store.selectedId()).toBe(selection);
+  });
+
   it('replays only when animation settings change and manages each image independently', async () => {
     const { fixture, store } = await setup();
     const first = (fixture.nativeElement as HTMLElement).querySelector<HTMLImageElement>(

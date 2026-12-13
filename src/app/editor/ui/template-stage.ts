@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   ElementRef,
   effect,
   HostListener,
@@ -14,6 +15,8 @@ import { Layer, TemplateState } from '../model/template-state';
 import { EditorStore } from '../editor-store';
 import { Corner, Point, resizeFromCorner } from '../model/image-geometry';
 import { ImageFade } from './image-fade';
+import { PreviewImage } from '../images/preview-image';
+import { Icon } from './icon';
 import { snapPosition } from '../model/snapping';
 
 interface Gesture {
@@ -30,7 +33,7 @@ interface Gesture {
 
 @Component({
   selector: 'app-template-stage',
-  imports: [ImageFade],
+  imports: [ImageFade, PreviewImage, Icon],
   templateUrl: './template-stage.html',
   styleUrl: './template-stage.css',
 })
@@ -39,6 +42,12 @@ export class TemplateStage implements OnDestroy {
   readonly selected = input<Layer | null>(null);
   readonly selectLayer = output<string | null>();
   readonly imageError = output<{ id: string; src: string }>();
+  protected readonly replayId = signal(0);
+  protected readonly canReplay = computed(() =>
+    this.template().components.some(
+      (layer) => layer.visible && layer.type === 'image' && layer.animation.type === 'fade-in',
+    ),
+  );
   protected readonly corners: readonly Corner[] = ['nw', 'ne', 'se', 'sw'];
   protected readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   protected readonly guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
@@ -58,6 +67,9 @@ export class TemplateStage implements OnDestroy {
         this.stopGesture(true);
       }
     });
+  }
+  protected replay(): void {
+    this.replayId.update((id) => id + 1);
   }
   protected startMove(layer: Layer, event: PointerEvent): void {
     this.startGesture(layer, null, false, event);

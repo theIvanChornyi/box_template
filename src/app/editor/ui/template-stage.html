@@ -23,7 +23,7 @@
           <img
             class="layer"
             [attr.data-layer-id]="layer.id"
-            [src]="layer.src"
+            [src]="layer.src | previewImage"
             alt="Image layer"
             draggable="false"
             [style.left.px]="layer.x"
@@ -33,6 +33,7 @@
             [style.transform]="'rotate(' + layer.rotate + 'deg)'"
             [style.opacity]="layer.opacity"
             [appImageFade]="layer.animation"
+            [replayId]="replayId()"
             [baseOpacity]="layer.opacity"
             (pointerdown)="startMove(layer, $event)"
             (error)="imageError.emit({ id: layer.id, src: layer.src })"
@@ -95,5 +96,18 @@
       <div class="snap-guide horizontal" aria-hidden="true" [style.top.px]="guides().y"></div>
     }
   </div>
-  <p class="stage-caption">Live preview</p>
+  <div class="stage-caption">
+    <span>Live preview</span>
+    <button
+      type="button"
+      [disabled]="!canReplay()"
+      aria-label="Replay all animations"
+      [title]="
+        canReplay() ? 'Replay all animations' : 'Enable Fade in on a visible image to replay'
+      "
+      (click)="replay()"
+    >
+      <app-icon name="replay" /> Replay
+    </button>
+  </div>
 </div>

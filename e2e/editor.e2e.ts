@@ -198,6 +198,48 @@ test('requires confirmation before replacing a document and round trips export',
   await expect(page.locator('.text-layer')).toHaveText('Keep until confirmed');
 });
 
+test('replays both images from a common start with independent delays', async ({ page }) => {
+  const replay = button(page, 'Replay all animations');
+  const add = page.locator('.toolbar').getByRole('button', { name: 'Add image' });
+  await expect(replay).toBeDisabled();
+  for (const delay of [0, 500]) {
+    await add.click();
+    await expect(field(page, 'Image URL')).toBeFocused();
+    await field(page, 'Animation effect').selectOption('fade-in');
+    await fill(page, 'Y', delay === 0 ? '20' : '200');
+    await fill(page, 'Delay', String(delay));
+  }
+  const images = page.locator('.template img');
+  const historyCount = await page.locator('.history-entry').count();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const before = await page.evaluate(() => Number(document.timeline.currentTime));
+    await replay.click();
+    await expect
+      .poll(() =>
+        images.evaluateAll((nodes, previous) => {
+          const animations = nodes.flatMap((node) => node.getAnimations());
+          const start = animations[0]?.startTime;
+          return (
+            animations.length === 2 &&
+            Number(start) > previous &&
+            animations.every((animation) => animation.startTime === start)
+          );
+        }, before),
+      )
+      .toBe(true);
+    const opacity = await images.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const animation = node.getAnimations()[0];
+        animation.pause();
+        animation.currentTime = 400;
+        return Number(getComputedStyle(node).opacity);
+      }),
+    );
+    expect(opacity).toEqual([0.5, 0]);
+  }
+  await expect(page.locator('.history-entry')).toHaveCount(historyCount);
+});
+
 test('rotates continuously past 360 degrees', async ({ page }) => {
   await button(page, 'Add image').click();
   await fill(page, 'Rotate', '350');

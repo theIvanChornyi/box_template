@@ -122,8 +122,50 @@
   height: 1px;
 }
 .stage-caption {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   color: var(--muted);
-  font-size: 10px;
-  margin: 12px 0 0;
+  font-size: 12px;
+  margin-top: 14px;
+}
+.stage-caption button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffffc9;
+  color: var(--accent);
+  font-weight: 550;
+  cursor: pointer;
+}
+.stage-caption app-icon {
+  width: 16px;
+  height: 16px;
+}
+.stage-caption button:hover:enabled {
+  background: #e8f0ff;
+}
+.stage-caption button:disabled {
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+@media (max-height: 800px) {
+  .stage-content {
+    padding-bottom: 0;
+  }
+  .stage-label {
+    margin-bottom: 2px;
+  }
+  .stage-caption {
+    margin-top: 6px;
+  }
+  .stage-caption button {
+    height: 28px;
+  }
 }

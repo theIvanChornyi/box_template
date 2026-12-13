@@ -5,6 +5,7 @@ const ICON_PATHS = {
   text: 'M4 5h16 M12 5v15 M8 20h8 M4 5v3 M20 5v3',
   layers: 'm12 3 9 5-9 5-9-5 9-5z M3 12l9 5 9-5 M3 16l9 5 9-5',
   history: 'M3 4v5h5 M3 9a9 9 0 1 1 0 6 M12 7v5l3 2',
+  replay: 'M3 4v6h6 M3 10a9 9 0 1 1 2 8',
   undo: 'M8 4 3 9l5 5 M3 9h11a6 6 0 0 1 0 12',
   redo: 'm16 4 5 5-5 5 M21 9H10a6 6 0 0 0 0 12',
   file: 'M14 2H5v20h14V7l-5-5z M14 2v6h5',

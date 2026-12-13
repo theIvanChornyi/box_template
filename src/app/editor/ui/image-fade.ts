@@ -5,6 +5,7 @@ import { ImageAnimation } from '../model/template-state';
 export class ImageFade {
   readonly appImageFade = input.required<ImageAnimation>();
   readonly baseOpacity = input.required<number>();
+  readonly replayId = input.required<number>();
   private readonly element = inject<ElementRef<HTMLImageElement>>(ElementRef);
   private current: Animation | null = null;
 
@@ -12,6 +13,8 @@ export class ImageFade {
     afterRenderEffect((onCleanup) => {
       const settings = this.appImageFade();
       if (settings.type !== 'fade-in') return;
+      // All visible fades restart in the same render pass, including their delays.
+      this.replayId();
 
       const animation = this.element.nativeElement.animate(
         this.frames(untracked(this.baseOpacity)),

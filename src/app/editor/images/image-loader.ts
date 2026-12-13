@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import { previewImageUrl } from './preview-image';
 
 export interface DecodedImage {
   readonly src: string;
@@ -43,7 +44,7 @@ function decode(src: string, signal: AbortSignal): Promise<DecodedImage> {
       return;
     }
     signal.addEventListener('abort', abort, { once: true });
-    image.src = src;
+    image.src = previewImageUrl(src);
   });
 }
 
