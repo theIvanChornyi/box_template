@@ -4,27 +4,24 @@ A browser-based Angular editor for a 300 × 600 HTML banner. Add text and images
 
 ## Run locally
 
-Use Node.js **26.x** (`.node-version` records the tested 26.12.1), or **24.15+**, and **pnpm 11.25.0**. No API key or server configuration is needed.
+Use Node.js **26.x** (`.node-version` records the tested 26.12.1), or **24.15+**, and `make`. npm comes with Node.js. The Makefile downloads the pinned pnpm 11.25.0 through `npx`, installs dependencies from the lockfile and starts the dev server; no global pnpm installation is required.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+make run
 ```
 
-Open <http://127.0.0.1:4200/>. The development server uses port 4200 by default.
+Open <http://127.0.0.1:4200/>. No API key or server configuration is needed. If `make` is unavailable, run `npx --yes pnpm@11.25.0 install --frozen-lockfile` and then `npx --yes pnpm@11.25.0 dev`.
 
 ## Checks and build
 
 ```sh
-pnpm format:check
-pnpm typecheck
-pnpm test:ci
-pnpm build
+make check
+make build
 ```
 
-`pnpm test` runs Vitest in watch mode; `pnpm format` applies Prettier. The production files are in `dist/template-editor/browser/`.
+`make check` installs from the lockfile and runs formatting, TypeScript and the 62 Vitest tests. `make build` installs and produces files in `dist/template-editor/browser/`. The underlying scripts are also available through pnpm (`pnpm test` runs in watch mode, `pnpm format` applies Prettier).
 
-On 13 December 2026, a clean copy of commit `44b5284` was created from tracked files, without `node_modules`, an Angular cache, a build directory, Git metadata or browser data. Installation with the frozen lockfile succeeded using pnpm's local package store. All four checks above passed, including **62 tests**. `pnpm dev` served the application on port 4200. In a fresh Chrome context, the first document had zero layers and no visible history entries; adding text, saving and reloading restored the text and all history entries. This clean-copy check is T15 in [the acceptance plan](docs/plan.md).
+On 13 December 2026, `make run`, `make check` and `make build` passed in a clean copy without `node_modules`, an Angular cache, a build directory, Git metadata or browser data. The first command installed 277 packages from the frozen lockfile using the local pnpm package store, then served the app on port 4200. The checks passed with **62 tests** and a production build. In a fresh Chrome context, the first document had zero layers and no visible history entries; adding text, saving and reloading restored the text and history. This verifies the clean-start scenario T15 in [the acceptance plan](docs/plan.md).
 
 ## Try it
 
