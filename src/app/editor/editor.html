@@ -82,12 +82,6 @@
         @if (persistence.canRestoreBackup() && persistence.status() === 'unavailable') {
           <button (click)="persistence.restoreBackup()">Restore backup</button>
         }
-        @if (
-          persistence.backupError() &&
-          (persistence.status() === 'saved' || persistence.status() === 'unavailable')
-        ) {
-          <span class="build-status" [title]="persistence.backupError()">Backup unavailable</span>
-        }
         <button class="primary" (click)="exportJson()">
           <app-icon name="download" />Export JSON
         </button>

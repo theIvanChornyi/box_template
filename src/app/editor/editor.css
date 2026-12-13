@@ -133,7 +133,7 @@ button:disabled {
   min-width: 0;
   height: 100%;
   min-height: 616px;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   background-image: radial-gradient(#a6afb84a 0.65px, transparent 0.65px);
   background-size: 16px 16px;

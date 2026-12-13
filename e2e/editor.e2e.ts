@@ -326,3 +326,18 @@ test('keeps long panel lists and scrollbars inside rounded edges', async ({ page
     await expect.poll(() => content.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
   }
 });
+
+test('clips oversized layers to the fixed banner without scrolling the stage', async ({ page }) => {
+  await button(page, 'Add image').click();
+  await fill(page, 'Width', '641');
+  await fill(page, 'Height', '961');
+  await fill(page, 'X', '-39');
+  await fill(page, 'Y', '-142');
+  const stage = page.locator('.stage');
+  const template = page.locator('.template');
+  await expect(template).toHaveCSS('width', '300px');
+  await expect(template).toHaveCSS('height', '600px');
+  await expect(stage).toHaveCSS('overflow', 'hidden');
+  await expect(button(page, 'Replay all animations')).toBeVisible();
+  await expect(page.getByText('Backup unavailable', { exact: true })).toHaveCount(0);
+});
