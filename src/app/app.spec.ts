@@ -108,6 +108,50 @@ describe('Editor interactions', () => {
     expect(store.selectedId()).toBeNull();
     expect(screen.querySelector('.selection-frame')).toBeNull();
   });
+  it('clears selection outside the banner but keeps it for controls', async () => {
+    const { fixture, screen, store } = await setup();
+    click(screen, 'Add text');
+    await fixture.whenStable();
+    const id = store.selectedId()!;
+    screen.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')!.click();
+    expect(store.selectedId()).toBe(id);
+    screen.querySelector<HTMLElement>('.stage')!.click();
+    expect(store.selectedId()).toBeNull();
+    store.select(id);
+    document.body.click();
+    expect(store.selectedId()).toBeNull();
+    expect(store.history().at(-1)?.label).toBe('Add text');
+  });
+
+  it('uses Escape to cancel a drag before clearing selection', async () => {
+    const { fixture, screen, store } = await setup();
+    click(screen, 'Add text');
+    await fixture.whenStable();
+    const id = store.selectedId()!;
+    const before = store.selectedLayer()!;
+    const count = store.history().length;
+    const layer = screen.querySelector<HTMLElement>(`[data-layer-id="${id}"]`)!;
+    layer.setPointerCapture = vi.fn();
+    layer.hasPointerCapture = vi.fn(() => false);
+    layer.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }));
+    screen
+      .querySelector<HTMLElement>('.stage-paper')!
+      .dispatchEvent(new MouseEvent('pointermove', { clientX: 10, bubbles: true }));
+    expect(store.selectedLayer()?.x).toBe(before.x + 10);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(store.selectedId()).toBe(id);
+    expect(store.selectedLayer()?.x).toBe(before.x);
+    expect(store.history()).toHaveLength(count);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(store.selectedId()).toBeNull();
+    expect(store.history()).toHaveLength(count);
+    store.select(id);
+    await fixture.whenStable();
+    screen
+      .querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(store.selectedId()).toBeNull();
+  });
   it('reorders Layers by dragging a handle and preserves selection and undo', async () => {
     const { fixture, screen, store } = await setup();
     click(screen, 'Add image');

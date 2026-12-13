@@ -1,4 +1,12 @@
-import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { EditorStore } from './editor-store';
 import { Layer } from './model/template-state';
 import { EditorPanel } from './ui/editor-panel';
@@ -21,6 +29,7 @@ import { importTemplateFile } from './persistence/import-template';
   host: {
     '(document:keydown)': 'onKeydown($event)',
     '(document:keyup)': 'onKeyup($event)',
+    '(document:click)': 'onDocumentClick($event)',
     '(window:blur)': 'finishKeyboardMove()',
   },
 })
@@ -31,6 +40,7 @@ export class Editor {
   protected readonly sources = inject(ImageSource);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly stage = viewChild(TemplateStage);
   protected readonly importError = signal('');
   protected readonly draggedLayerId = signal<string | null>(null);
   protected readonly dropTarget = signal<{ id: string; side: 'before' | 'after' } | null>(null);
@@ -114,8 +124,28 @@ export class Editor {
     this.draggedLayerId.set(null);
     this.dropTarget.set(null);
   }
+  protected onDocumentClick(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element) || !this.store.selectedId()) return;
+    if (
+      target.closest(
+        '.stage-paper, button, input, textarea, select, label, a, .layer-row, .history-entry',
+      )
+    )
+      return;
+    this.store.select(null);
+  }
   protected onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
+    if (event.key === 'Escape') {
+      if (this.stage()?.hasActiveGesture()) return;
+      if (this.store.selectedId()) {
+        this.finishKeyboardMove();
+        this.store.select(null);
+        event.preventDefault();
+      }
+      return;
+    }
     if (
       event
         .composedPath()

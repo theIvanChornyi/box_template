@@ -45,6 +45,9 @@ export class TemplateStage implements OnDestroy {
   private readonly store = inject(EditorStore);
   private gesture: Gesture | null = null;
   private suppressClick = false;
+  hasActiveGesture(): boolean {
+    return this.gesture !== null;
+  }
   constructor() {
     effect(() => {
       const selectedId = this.selected()?.id;
