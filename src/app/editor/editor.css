@@ -205,6 +205,8 @@ button:not(:disabled):hover {
 .layer-row {
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   border-radius: 10px;
   padding: 2px;
 }
@@ -222,12 +224,16 @@ button:not(:disabled):hover {
   padding: 4px;
 }
 .layer-select span {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .row-actions {
   display: flex;
+  flex: 0 0 auto;
   gap: 1px;
 }
 .small-button {
@@ -248,6 +254,11 @@ button:not(:disabled):hover {
   padding: 0;
   display: grid;
   gap: 4px;
+}
+.empty-history {
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .history-entry {
   width: 100%;

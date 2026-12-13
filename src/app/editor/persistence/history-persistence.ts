@@ -88,9 +88,17 @@ export class HistoryPersistence {
 
   private async readInitial(): Promise<void> {
     try {
-      const snapshot = await this.repository.read();
+      const saved = await this.repository.read();
+      // Early builds saved the bundled example as the initial document. Migrate only
+      // that untouched one-entry journal; any user edits remain intact.
+      const snapshot =
+        saved?.entries.length === 1 &&
+        saved.entries[0].label === 'Open example' &&
+        saved.entries[0].template.components.map((layer) => layer.id).join(',') ===
+          'example-coast,example-title,example-subtitle,example-cta'
+          ? null
+          : saved;
       if (snapshot) this.store.restore(snapshot);
-      else this.store.initializeExample();
       this.observed = this.store.historySnapshot();
       this.persistedEntries = snapshot?.entries ?? null;
       this.fallbackEntries = null;
@@ -104,7 +112,6 @@ export class HistoryPersistence {
       this.canWrite.set(true);
       if (!snapshot) this.enqueue(this.store.historySnapshot());
     } catch (error: unknown) {
-      this.store.initializeExample();
       this.fallbackEntries = this.store.history();
       this.canWrite.set(false);
       this.error.set(error instanceof Error ? error.message : 'Saved history could not be read.');

@@ -13,7 +13,7 @@
 </section>
 <section>
   <h3>Position &amp; size</h3>
-  <div class="grid">
+  <div class="grid two-columns">
     <app-number-field
       label="X"
       [value]="layer().x"
@@ -36,7 +36,28 @@
       (edited)="update({ width: $event })"
       (finished)="finish()"
     />
+    <app-number-field
+      label="Height"
+      [value]="layer().height"
+      [min]="1"
+      (started)="begin('Resize text')"
+      (edited)="update({ height: $event })"
+      (finished)="finish()"
+    />
   </div>
+</section>
+<section>
+  <h3>Transform</h3>
+  <app-number-field
+    label="Rotate"
+    unit="°"
+    [value]="layer().rotate"
+    [min]="-360"
+    [max]="360"
+    (started)="begin('Rotate text')"
+    (edited)="update({ rotate: $event })"
+    (finished)="finish()"
+  />
 </section>
 <section>
   <h3>Typography</h3>

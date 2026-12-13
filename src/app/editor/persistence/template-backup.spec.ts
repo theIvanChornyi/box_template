@@ -16,6 +16,20 @@ describe('Standalone template backup', () => {
     expect(JSON.parse(localStorage.getItem(BACKUP_KEY)!)).not.toHaveProperty('entries');
   });
 
+  it('opens older text layers with editable height and rotation defaults', () => {
+    const oldText = createTextLayer('old');
+    const { height: _height, rotate: _rotate, ...legacy } = oldText;
+    localStorage.setItem(
+      BACKUP_KEY,
+      JSON.stringify({ ...createEmptyTemplate(), components: [legacy] }),
+    );
+    expect(new LocalStorageTemplateBackup().read()?.components[0]).toMatchObject({
+      id: 'old',
+      height: 40,
+      rotate: 0,
+    });
+  });
+
   it.each([
     '{broken',
     JSON.stringify({ ...createEmptyTemplate(), schemaVersion: 2 }),

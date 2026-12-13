@@ -81,7 +81,11 @@
     </header>
     <div class="workspace">
       <aside class="left-panels" aria-label="Document panels">
-        <app-editor-panel heading="Layers" icon="layers" [hint]="store.layers().length + ' layers'">
+        <app-editor-panel
+          heading="Layers"
+          icon="layers"
+          [hint]="store.layers().length + (store.layers().length === 1 ? ' layer' : ' layers')"
+        >
           <div class="layer-list">
             @for (layer of store.layers(); track layer.id; let index = $index) {
               <div
@@ -138,24 +142,31 @@
         <app-editor-panel
           heading="History"
           icon="history"
-          [hint]="store.history().length - 1 + ' changes'"
+          [hint]="
+            store.history().length - 1 + (store.history().length === 2 ? ' change' : ' changes')
+          "
         >
           <ol class="history-list">
-            @for (entry of store.history(); track entry.id; let index = $index) {
-              <li [appRevealActive]="entry.id === store.currentEntryId()">
-                <button
-                  class="history-entry"
-                  [class.current]="entry.id === store.currentEntryId()"
-                  [class.future]="index > store.historyPosition()"
-                  [attr.aria-current]="entry.id === store.currentEntryId() ? 'step' : null"
-                  (click)="store.jumpTo(entry.id)"
-                >
-                  <span class="history-dot" aria-hidden="true"></span><span>{{ entry.label }}</span>
-                  @if (entry.id === store.currentEntryId()) {
-                    <span class="current-mark" aria-hidden="true">✓</span>
-                  }
-                </button>
-              </li>
+            @if (store.history().length === 1 && !store.template().components.length) {
+              <li class="empty-history">No changes yet</li>
+            } @else {
+              @for (entry of store.history(); track entry.id; let index = $index) {
+                <li [appRevealActive]="entry.id === store.currentEntryId()">
+                  <button
+                    class="history-entry"
+                    [class.current]="entry.id === store.currentEntryId()"
+                    [class.future]="index > store.historyPosition()"
+                    [attr.aria-current]="entry.id === store.currentEntryId() ? 'step' : null"
+                    (click)="store.jumpTo(entry.id)"
+                  >
+                    <span class="history-dot" aria-hidden="true"></span
+                    ><span>{{ entry.label }}</span>
+                    @if (entry.id === store.currentEntryId()) {
+                      <span class="current-mark" aria-hidden="true">✓</span>
+                    }
+                  </button>
+                </li>
+              }
             }
           </ol>
         </app-editor-panel>

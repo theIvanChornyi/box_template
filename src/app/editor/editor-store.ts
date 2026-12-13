@@ -7,6 +7,7 @@ import {
   removeLayer,
   resizeImage,
   setImageGeometry,
+  setTextGeometry,
   replaceImageSource,
   updateImage,
   updateText,
@@ -159,6 +160,9 @@ export class EditorStore {
   }
   setImageGeometry(id: string, geometry: ImageGeometry): void {
     this.apply('Resize image', (state) => setImageGeometry(state, id, geometry));
+  }
+  setTextGeometry(id: string, geometry: ImageGeometry): void {
+    this.apply('Resize text', (state) => setTextGeometry(state, id, geometry));
   }
 
   replaceImageSource(id: string, src: string, width: number, height: number): void {

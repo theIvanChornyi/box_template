@@ -40,6 +40,7 @@ async function setup() {
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
+  store.initializeExample();
   store.select('example-coast');
   await fixture.whenStable();
   return { fixture, store };

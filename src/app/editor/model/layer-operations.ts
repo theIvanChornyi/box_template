@@ -24,6 +24,8 @@ export function isValidLayer(layer: Layer): boolean {
   }
   return (
     typeof layer.text === 'string' &&
+    range(layer.height, 1) &&
+    range(layer.rotate, -360, 360) &&
     range(layer.fontSize, 8, 120) &&
     FONT_FAMILIES.includes(layer.fontFamily) &&
     ['normal', 'bold'].includes(layer.fontWeight) &&
@@ -96,6 +98,16 @@ export function updateText(state: TemplateState, id: string, patch: TextPatch): 
   const layer = state.components.find((layer) => layer.id === id);
   if (layer?.type !== 'text' || !acceptsPatch(layer, patch)) return state;
   return replaceLayer(state, { ...layer, ...patch });
+}
+
+export function setTextGeometry(
+  state: TemplateState,
+  id: string,
+  geometry: ImageGeometry,
+): TemplateState {
+  const layer = state.components.find((item) => item.id === id);
+  if (layer?.type !== 'text') return state;
+  return replaceLayer(state, { ...layer, ...geometry });
 }
 
 /** Size changes use resizeImage so aspect-ratio constraints have a single implementation. */

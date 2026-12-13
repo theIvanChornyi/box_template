@@ -5,7 +5,7 @@
   </div>
   <div
     class="stage-paper"
-    (click)="selectLayer.emit(null)"
+    (click)="clearSelection($event)"
     (pointermove)="move($event)"
     (pointerup)="end($event)"
     (pointercancel)="cancel($event)"
@@ -45,6 +45,8 @@
             [style.left.px]="layer.x"
             [style.top.px]="layer.y"
             [style.width.px]="layer.width"
+            [style.height.px]="layer.height"
+            [style.transform]="'rotate(' + layer.rotate + 'deg)'"
             [style.font-size.px]="layer.fontSize"
             [style.font-family]="layer.fontFamily"
             [style.font-weight]="layer.fontWeight"
@@ -65,18 +67,22 @@
         [style.left.px]="layer.x"
         [style.top.px]="layer.y"
         [style.width.px]="layer.width"
-        [style.height.px]="layer.type === 'image' ? layer.height : frameHeight()"
-        [style.transform]="layer.type === 'image' ? 'rotate(' + layer.rotate + 'deg)' : 'none'"
+        [style.height.px]="layer.height"
+        [style.transform]="'rotate(' + layer.rotate + 'deg)'"
       >
-        @if (layer.type === 'image') {
-          @for (corner of corners; track corner) {
-            <span
-              [class]="'resize-handle ' + corner"
-              aria-hidden="true"
-              (pointerdown)="startResize(layer, corner, $event)"
-              (click)="$event.stopPropagation()"
-            ></span>
-          }
+        <span
+          class="rotate-handle"
+          aria-hidden="true"
+          (pointerdown)="startRotate(layer, $event)"
+          (click)="$event.stopPropagation()"
+        ></span>
+        @for (corner of corners; track corner) {
+          <span
+            [class]="'resize-handle ' + corner"
+            aria-hidden="true"
+            (pointerdown)="startResize(layer, corner, $event)"
+            (click)="$event.stopPropagation()"
+          ></span>
         }
       </div>
     }

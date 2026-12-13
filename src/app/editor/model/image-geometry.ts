@@ -8,6 +8,7 @@ export interface ImageGeometry extends Point {
   readonly width: number;
   readonly height: number;
 }
+export type ResizableGeometry = ImageGeometry & Pick<ImageLayer, 'rotate' | 'keepAspectRatio'>;
 export type Corner = 'nw' | 'ne' | 'se' | 'sw';
 
 const signs: Record<Corner, Point> = {
@@ -39,7 +40,7 @@ export function imageCorner(
 
 /** One minimum-size rule for numeric fields and pointer gestures. */
 export function constrainedImageSize(
-  image: ImageLayer,
+  image: ResizableGeometry,
   width: number,
   height: number,
 ): Pick<ImageGeometry, 'width' | 'height'> {
@@ -72,7 +73,11 @@ export function resizeImageDimension(
 }
 
 /** Delta is measured in unrotated canvas axes; the opposite corner stays fixed. */
-export function resizeFromCorner(image: ImageLayer, corner: Corner, delta: Point): ImageGeometry {
+export function resizeFromCorner(
+  image: ResizableGeometry,
+  corner: Corner,
+  delta: Point,
+): ImageGeometry {
   const sign = signs[corner];
   const local = rotate(delta, -image.rotate);
   const projectedWidth = image.width + sign.x * local.x;

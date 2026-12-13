@@ -1,5 +1,4 @@
 import {
-  afterRenderEffect,
   Component,
   ElementRef,
   effect,
@@ -24,8 +23,8 @@ interface Gesture {
   readonly target: HTMLElement;
   readonly start: Point;
   last: Point;
-  readonly height: number;
   readonly corner: Corner | null;
+  readonly rotate: boolean;
   active: boolean;
 }
 
@@ -42,10 +41,10 @@ export class TemplateStage implements OnDestroy {
   readonly imageError = output<{ id: string; src: string }>();
   protected readonly corners: readonly Corner[] = ['nw', 'ne', 'se', 'sw'];
   protected readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
-  protected readonly frameHeight = signal(0);
   protected readonly guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
   private readonly store = inject(EditorStore);
   private gesture: Gesture | null = null;
+  private suppressClick = false;
   constructor() {
     effect(() => {
       const selectedId = this.selected()?.id;
@@ -54,28 +53,30 @@ export class TemplateStage implements OnDestroy {
         this.stopGesture(true);
       }
     });
-    afterRenderEffect((onCleanup) => {
-      const layer = this.selected();
-      this.template();
-      if (!layer) return;
-      const node = [...this.content().nativeElement.children].find(
-        (node) => (node as HTMLElement).dataset['layerId'] === layer.id,
-      );
-      if (!(node instanceof HTMLElement)) return;
-      const measure = () => this.frameHeight.set(node.offsetHeight);
-      measure();
-      const observer = new ResizeObserver(measure);
-      observer.observe(node);
-      onCleanup(() => observer.disconnect());
-    });
   }
   protected startMove(layer: Layer, event: PointerEvent): void {
-    this.startGesture(layer, null, event);
+    this.startGesture(layer, null, false, event);
+  }
+  protected clearSelection(event: MouseEvent): void {
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
+    if (event.target === event.currentTarget || event.target === this.content().nativeElement)
+      this.selectLayer.emit(null);
   }
   protected startResize(layer: Layer, corner: Corner, event: PointerEvent): void {
-    if (layer.type === 'image') this.startGesture(layer, corner, event);
+    this.startGesture(layer, corner, false, event);
   }
-  private startGesture(layer: Layer, corner: Corner | null, event: PointerEvent): void {
+  protected startRotate(layer: Layer, event: PointerEvent): void {
+    this.startGesture(layer, null, true, event);
+  }
+  private startGesture(
+    layer: Layer,
+    corner: Corner | null,
+    rotate: boolean,
+    event: PointerEvent,
+  ): void {
     if (event.button !== 0 || event.isPrimary === false || this.gesture) return;
     const active = document.activeElement;
     if (
@@ -95,8 +96,8 @@ export class TemplateStage implements OnDestroy {
       target,
       start: point,
       last: point,
-      height: layer.type === 'image' ? layer.height : target.getBoundingClientRect().height,
       corner,
+      rotate,
       active: false,
     };
     target.setPointerCapture?.(event.pointerId);
@@ -113,28 +114,52 @@ export class TemplateStage implements OnDestroy {
     if (!gesture.active) {
       if (Math.hypot(delta.x, delta.y) < 3) return;
       gesture.active = true;
-      this.store.beginEdit(gesture.corner ? 'Resize image' : 'Move layer');
-    }
-    if (gesture.corner && gesture.layer.type === 'image') {
-      this.guides.set({ x: null, y: null });
-      this.store.setImageGeometry(
-        gesture.id,
-        resizeFromCorner(gesture.layer, gesture.corner, delta),
+      this.store.beginEdit(
+        gesture.rotate
+          ? `Rotate ${gesture.layer.type}`
+          : gesture.corner
+            ? `Resize ${gesture.layer.type}`
+            : 'Move layer',
       );
+    }
+    if (gesture.rotate) {
+      this.guides.set({ x: null, y: null });
+      const center = {
+        x: gesture.layer.x + gesture.layer.width / 2,
+        y: gesture.layer.y + gesture.layer.height / 2,
+      };
+      const from = Math.atan2(gesture.start.y - center.y, gesture.start.x - center.x);
+      const to = Math.atan2(point.y - center.y, point.x - center.x);
+      const deltaAngle = ((((to - from) * 180) / Math.PI + 540) % 360) - 180;
+      const rotate = Math.max(-360, Math.min(360, Math.round(gesture.layer.rotate + deltaAngle)));
+      if (gesture.layer.type === 'image') this.store.updateImage(gesture.id, { rotate });
+      else this.store.updateText(gesture.id, { rotate });
+    } else if (gesture.corner) {
+      this.guides.set({ x: null, y: null });
+      const geometry = resizeFromCorner(
+        {
+          ...gesture.layer,
+          keepAspectRatio: gesture.layer.type === 'image' && gesture.layer.keepAspectRatio,
+        },
+        gesture.corner,
+        delta,
+      );
+      if (gesture.layer.type === 'image') this.store.setImageGeometry(gesture.id, geometry);
+      else this.store.setTextGeometry(gesture.id, geometry);
     } else {
       const snapped = snapPosition(
         {
           x: gesture.layer.x + delta.x,
           y: gesture.layer.y + delta.y,
           width: gesture.layer.width,
-          height: gesture.height,
-          rotate: gesture.layer.type === 'image' ? gesture.layer.rotate : 0,
+          height: gesture.layer.height,
+          rotate: gesture.layer.rotate,
         },
         this.template().container,
         !altKey,
       );
       this.guides.set({ x: snapped.guideX, y: snapped.guideY });
-      const position = { x: snapped.x, y: snapped.y };
+      const position = { x: Math.round(snapped.x), y: Math.round(snapped.y) };
       if (gesture.layer.type === 'image') this.store.updateImage(gesture.id, position);
       else this.store.updateText(gesture.id, position);
     }
@@ -153,14 +178,24 @@ export class TemplateStage implements OnDestroy {
     if (event.key === 'Escape' && this.gesture) {
       event.preventDefault();
       this.stopGesture(true);
-    } else if (event.key === 'Alt' && this.gesture?.active && !this.gesture.corner) {
+    } else if (
+      event.key === 'Alt' &&
+      this.gesture?.active &&
+      !this.gesture.corner &&
+      !this.gesture.rotate
+    ) {
       event.preventDefault();
       this.applyGesture(this.gesture, this.gesture.last, true);
     }
   }
   @HostListener('document:keyup', ['$event'])
   protected keyup(event: KeyboardEvent): void {
-    if (event.key === 'Alt' && this.gesture?.active && !this.gesture.corner) {
+    if (
+      event.key === 'Alt' &&
+      this.gesture?.active &&
+      !this.gesture.corner &&
+      !this.gesture.rotate
+    ) {
       this.applyGesture(this.gesture, this.gesture.last, false);
     }
   }
@@ -177,7 +212,30 @@ export class TemplateStage implements OnDestroy {
     this.gesture = null;
     this.guides.set({ x: null, y: null });
     if (cancel) this.store.cancelEdit();
-    else if (gesture.active) this.store.commitEdit();
+    else if (gesture.active) {
+      this.suppressClick = true;
+      setTimeout(() => (this.suppressClick = false), 0);
+      if (gesture.corner) {
+        const layer = this.store.template().components.find((item) => item.id === gesture.id);
+        if (layer) {
+          const geometry = {
+            x: Math.round(layer.x),
+            y: Math.round(layer.y),
+            width:
+              layer.type === 'image' && layer.keepAspectRatio
+                ? layer.width
+                : Math.max(1, Math.round(layer.width)),
+            height:
+              layer.type === 'image' && layer.keepAspectRatio
+                ? layer.height
+                : Math.max(1, Math.round(layer.height)),
+          };
+          if (layer.type === 'image') this.store.setImageGeometry(gesture.id, geometry);
+          else this.store.setTextGeometry(gesture.id, geometry);
+        }
+      }
+      this.store.commitEdit();
+    }
     if (gesture.target.hasPointerCapture?.(gesture.pointerId)) {
       gesture.target.releasePointerCapture(gesture.pointerId);
     }

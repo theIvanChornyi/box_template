@@ -19,6 +19,7 @@ async function setup() {
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
+  store.initializeExample();
   store.select('example-coast');
   await fixture.whenStable();
   const screen = fixture.nativeElement as HTMLElement;
@@ -35,6 +36,17 @@ async function setup() {
   return { fixture, store, screen, field, input };
 }
 describe('Image properties', () => {
+  it('steps whole values and records one change per arrow click', async () => {
+    const { fixture, store, screen, field, input } = await setup();
+    const count = store.history().length;
+    screen.querySelector<HTMLButtonElement>('[aria-label="Increase Width"]')!.click();
+    await fixture.whenStable();
+    expect(field('Width').value).toBe('301');
+    expect(store.history()).toHaveLength(count + 1);
+    await input('Rotate', '12.5');
+    expect(field('Rotate').value).toBe('0');
+    expect(store.history()).toHaveLength(count + 1);
+  });
   it('synchronizes linked sizes, validates rotation and keeps a frame at zero opacity', async () => {
     const { fixture, store, screen, field, input } = await setup();
     await input('Width', '150');

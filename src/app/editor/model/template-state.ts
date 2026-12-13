@@ -32,6 +32,8 @@ export interface ImageLayer extends LayerGeometry {
 
 export interface TextLayer extends LayerGeometry {
   readonly type: 'text';
+  readonly height: number;
+  readonly rotate: number;
   readonly text: string;
   readonly fontSize: number;
   readonly fontFamily: FontFamily;
@@ -86,6 +88,8 @@ export function createTextLayer(id: string): TextLayer {
     x: 20,
     y: 20,
     width: 240,
+    height: 40,
+    rotate: 0,
     text: 'New text',
     fontSize: 24,
     fontFamily: 'Arial',

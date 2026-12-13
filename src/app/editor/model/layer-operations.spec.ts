@@ -60,7 +60,7 @@ describe('Document operations', () => {
     expect(updateText(state, 'A', { text: 'wrong type' })).toBe(state);
     expect(updateImage(state, 'text', { opacity: 0 })).toBe(state);
     expect(updateText(state, 'text', { id: 'changed' } as TextPatch)).toBe(state);
-    expect(updateText(state, 'text', { height: 4 } as TextPatch)).toBe(state);
+    expect(updateText(state, 'text', { height: 0 } as TextPatch)).toBe(state);
     expect(updateText(state, 'text', { text: 'New text' })).toBe(state);
   });
 

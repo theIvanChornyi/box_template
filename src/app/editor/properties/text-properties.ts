@@ -24,7 +24,28 @@ export class TextProperties {
     this.store.updateText(this.layer().id, patch);
   }
   protected text(event: Event): void {
-    this.update({ text: (event.target as HTMLTextAreaElement).value });
+    const id = this.layer().id;
+    const text = (event.target as HTMLTextAreaElement).value;
+    const node = [...document.querySelectorAll<HTMLElement>('.text-layer')].find(
+      (element) => element.dataset['layerId'] === id,
+    );
+    if (!node) {
+      this.update({ text });
+      return;
+    }
+    const measure = node.cloneNode(false) as HTMLElement;
+    measure.textContent = text;
+    measure.style.position = 'fixed';
+    measure.style.left = '-10000px';
+    measure.style.top = '0';
+    measure.style.width = `${this.layer().width}px`;
+    measure.style.height = 'auto';
+    measure.style.transform = 'none';
+    measure.style.visibility = 'hidden';
+    document.body.append(measure);
+    const height = Math.max(this.layer().height, Math.ceil(measure.getBoundingClientRect().height));
+    measure.remove();
+    this.update({ text, height });
   }
   protected font(event: Event): void {
     const family = (event.target as HTMLSelectElement).value;

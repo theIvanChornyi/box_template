@@ -74,9 +74,27 @@ async function setup(repository: ControlledRepository, backup = new ControlledBa
 }
 
 describe('History persistence queue', () => {
+  it('replaces only an untouched auto-created example with an empty first document', async () => {
+    const repository = new ControlledRepository();
+    const old = new EditorStore();
+    old.initializeExample();
+    repository.readResult = Promise.resolve(old.historySnapshot());
+    const { store } = await setup(repository);
+    expect(store.template().components).toHaveLength(0);
+    expect(store.history()).toHaveLength(1);
+    expect(repository.writes).toHaveLength(1);
+    expect(repository.writes[0].snapshot.entries[0].template.components).toHaveLength(0);
+    repository.writes[0].resolve();
+  });
   it('writes completed actions in order and marks only the latest transaction saved', async () => {
     const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.initializeExample();
+    original.updateImage('example-coast', { x: 19 });
+    repository.readResult = Promise.resolve(original.historySnapshot());
     const { fixture, store, persistence, backup } = await setup(repository);
+    store.updateImage('example-coast', { x: 21 });
+    await fixture.whenStable();
     expect(repository.writes).toHaveLength(1);
     expect(persistence.status()).toBe('saving');
     repository.writes[0].resolve();
@@ -115,7 +133,13 @@ describe('History persistence queue', () => {
 
   it('retries failed writes without losing the in-memory history', async () => {
     const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.initializeExample();
+    original.updateImage('example-coast', { x: 19 });
+    repository.readResult = Promise.resolve(original.historySnapshot());
     const { fixture, store, persistence } = await setup(repository);
+    store.updateImage('example-coast', { x: 21 });
+    await fixture.whenStable();
     repository.writes[0].resolve();
     await fixture.whenStable();
     store.newBlank();
@@ -127,7 +151,7 @@ describe('History persistence queue', () => {
     await persistence.retry();
     await fixture.whenStable();
     expect(repository.writes).toHaveLength(3);
-    expect(repository.writes[2].snapshot.position).toBe(1);
+    expect(repository.writes[2].snapshot.position).toBe(3);
     repository.writes[2].resolve();
     await fixture.whenStable();
     expect(persistence.status()).toBe('saved');
@@ -138,7 +162,7 @@ describe('History persistence queue', () => {
     repository.readResult = Promise.reject(new Error('Corrupt journal'));
     const { fixture, store, persistence } = await setup(repository);
     expect(persistence.status()).toBe('unavailable');
-    expect(store.template().components).toHaveLength(4);
+    expect(store.template().components).toHaveLength(0);
     expect(repository.writes).toHaveLength(0);
     const restored = new EditorStore();
     restored.initializeExample();
@@ -154,7 +178,13 @@ describe('History persistence queue', () => {
 
   it('writes only the position when navigating existing history', async () => {
     const repository = new ControlledRepository();
+    const original = new EditorStore();
+    original.initializeExample();
+    original.updateImage('example-coast', { x: 19 });
+    repository.readResult = Promise.resolve(original.historySnapshot());
     const { fixture, store, persistence } = await setup(repository);
+    store.updateImage('example-coast', { x: 21 });
+    await fixture.whenStable();
     repository.writes[0].resolve();
     await fixture.whenStable();
     store.newBlank();
@@ -164,7 +194,7 @@ describe('History persistence queue', () => {
     store.undo();
     await fixture.whenStable();
     expect(repository.writes).toHaveLength(2);
-    expect(repository.positions).toEqual([0]);
+    expect(repository.positions).toEqual([2]);
     expect(persistence.status()).toBe('saved');
   });
 
@@ -172,6 +202,7 @@ describe('History persistence queue', () => {
     const repository = new ControlledRepository();
     const original = new EditorStore();
     original.initializeExample();
+    original.updateImage('example-coast', { x: 19 });
     repository.readResult = Promise.resolve(original.historySnapshot());
     const backup = new ControlledBackup();
     backup.failWrite = true;
@@ -218,16 +249,11 @@ describe('History persistence queue', () => {
     backup.value = new EditorStore().template();
     const { fixture, store, persistence } = await setup(repository, backup);
     expect(persistence.canRestoreBackup()).toBe(true);
-    store.beginEdit('Edit title');
-    store.updateText('example-title', { text: 'In progress' });
-    expect(persistence.canRestoreBackup()).toBe(false);
-    store.cancelEdit();
-    expect(persistence.canRestoreBackup()).toBe(true);
-    store.newBlank();
+    store.add('text');
     await fixture.whenStable();
     expect(persistence.canRestoreBackup()).toBe(false);
     persistence.restoreBackup();
-    expect(store.template().components).toHaveLength(0);
+    expect(store.template().components).toHaveLength(1);
     expect(repository.writes).toHaveLength(0);
   });
 });

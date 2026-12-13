@@ -20,6 +20,8 @@ async function setup() {
   await fixture.whenStable();
   const screen = fixture.nativeElement as HTMLElement;
   const store = fixture.debugElement.query(By.directive(Editor)).injector.get(EditorStore);
+  store.initializeExample();
+  await fixture.whenStable();
   const field = (label: string) =>
     screen.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`)!;
   const input = async (label: string, value: string) => {

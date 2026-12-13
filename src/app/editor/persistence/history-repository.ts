@@ -33,6 +33,16 @@ function requiredBoolean(value: unknown): boolean {
   return value;
 }
 
+function legacyTextHeight(text: string, fontSize: number, width: number): number {
+  const lines = text
+    .split('\n')
+    .reduce(
+      (total, line) => total + Math.max(1, Math.ceil((line.length * fontSize * 0.6) / width)),
+      0,
+    );
+  return Math.max(40, Math.ceil(lines * fontSize * 1.2));
+}
+
 function decodeLayer(value: unknown, assets: Map<string, string>): Layer {
   if (!record(value)) throw new Error('Invalid saved history.');
   const common = {
@@ -73,11 +83,18 @@ function decodeLayer(value: unknown, assets: Map<string, string>): Layer {
     return layer;
   }
   if (value['type'] === 'text') {
+    const text = requiredString(value['text']);
+    const fontSize = requiredNumber(value['fontSize']);
     const layer: TextLayer = {
       ...common,
       type: 'text',
-      text: requiredString(value['text']),
-      fontSize: requiredNumber(value['fontSize']),
+      height:
+        value['height'] === undefined
+          ? legacyTextHeight(text, fontSize, common.width)
+          : requiredNumber(value['height']),
+      rotate: value['rotate'] === undefined ? 0 : requiredNumber(value['rotate']),
+      text,
+      fontSize,
       fontFamily: requiredString(value['fontFamily']) as FontFamily,
       fontWeight: requiredString(value['fontWeight']) as TextLayer['fontWeight'],
       fontStyle: requiredString(value['fontStyle']) as TextLayer['fontStyle'],

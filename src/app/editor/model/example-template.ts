@@ -24,6 +24,7 @@ export function createExampleTemplate(): TemplateState {
         x: 24,
         y: 400,
         width: 252,
+        height: 63,
         fontFamily: 'Georgia',
         fontSize: 52,
         fontWeight: 'bold',
@@ -34,6 +35,7 @@ export function createExampleTemplate(): TemplateState {
         x: 24,
         y: 478,
         width: 252,
+        height: 28,
         fontSize: 22,
       },
       {
@@ -42,6 +44,7 @@ export function createExampleTemplate(): TemplateState {
         x: 24,
         y: 532,
         width: 252,
+        height: 22,
         fontSize: 18,
         color: '#1555e8',
         textDecoration: 'underline',

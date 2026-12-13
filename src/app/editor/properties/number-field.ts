@@ -7,19 +7,42 @@ import { Component, computed, input, output, signal } from '@angular/core';
       ><span
         >{{ label() }} <small>{{ unit() }}</small></span
       >
-      <input
-        type="text"
-        inputmode="decimal"
-        [value]="display()"
-        [attr.aria-label]="label()"
-        [attr.aria-invalid]="error() ? 'true' : null"
-        [attr.aria-describedby]="error() ? errorId : null"
-        [disabled]="disabled()"
-        (focus)="begin()"
-        (input)="change($event)"
-        (blur)="finish()"
-        (keydown.enter)="confirm($event)"
-      />
+      <div class="number-control">
+        <input
+          type="number"
+          inputmode="numeric"
+          step="1"
+          [attr.min]="Number.isFinite(min()) ? min() : null"
+          [attr.max]="Number.isFinite(max()) ? max() : null"
+          [value]="display()"
+          [attr.aria-label]="label()"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          [attr.aria-describedby]="error() ? errorId : null"
+          [disabled]="disabled()"
+          (focus)="begin()"
+          (input)="change($event)"
+          (blur)="finish()"
+          (keydown.enter)="confirm($event)"
+        />
+        <div class="number-steps">
+          <button
+            type="button"
+            [disabled]="disabled()"
+            [attr.aria-label]="'Increase ' + label()"
+            (click)="step(1)"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            [disabled]="disabled()"
+            [attr.aria-label]="'Decrease ' + label()"
+            (click)="step(-1)"
+          >
+            ▼
+          </button>
+        </div>
+      </div>
     </label>
     @if (error()) {
       <p class="error" [id]="errorId">{{ error() }}</p>
@@ -33,14 +56,15 @@ export class NumberField {
   readonly unit = input('px');
   readonly min = input(-Infinity);
   readonly max = input(Infinity);
-  readonly integer = input(false);
+  readonly integer = input(true);
   readonly disabled = input(false);
   readonly edited = output<number>();
   readonly started = output<void>();
   readonly finished = output<void>();
   readonly errorId = `number-error-${crypto.randomUUID()}`;
   private readonly draft = signal<string | null>(null);
-  protected readonly display = computed(() => this.draft() ?? String(this.value()));
+  protected readonly Number = Number;
+  protected readonly display = computed(() => this.draft() ?? String(Math.round(this.value())));
   protected readonly error = computed(() => {
     const text = this.draft();
     if (text === null) return '';
@@ -53,7 +77,7 @@ export class NumberField {
     return '';
   });
   protected begin(): void {
-    this.draft.set(String(this.value()));
+    this.draft.set(String(Math.round(this.value())));
     this.started.emit();
   }
   protected change(event: Event): void {
@@ -68,6 +92,17 @@ export class NumberField {
   }
   protected confirm(event: Event): void {
     (event.target as HTMLInputElement).blur();
+  }
+  protected step(direction: number): void {
+    const current = this.parse(this.draft() ?? '');
+    const value = current.valid ? current.value : Math.round(this.value());
+    const next = Math.min(this.max(), Math.max(this.min(), value + direction));
+    if (next === value) return;
+    this.started.emit();
+    this.draft.set(String(next));
+    this.edited.emit(next);
+    this.draft.set(null);
+    this.finished.emit();
   }
   private parse(text: string): { valid: boolean; value: number } {
     const value = Number(text);
