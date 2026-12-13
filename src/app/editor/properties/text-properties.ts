@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { ElementRef, viewChild, Component, inject, input } from '@angular/core';
 import { EditorStore } from '../editor-store';
 import { FONT_FAMILIES, TextLayer, TextPatch } from '../model/template-state';
 import { NumberField } from './number-field';
@@ -10,6 +10,11 @@ import { NumberField } from './number-field';
   styleUrl: './property-fields.css',
 })
 export class TextProperties {
+  private readonly primaryField =
+    viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('primaryField');
+  focusPrimary(): void {
+    this.primaryField()?.nativeElement.focus();
+  }
   readonly layer = input.required<TextLayer>();
   protected readonly store = inject(EditorStore);
   protected readonly fonts = FONT_FAMILIES;
@@ -28,29 +33,10 @@ export class TextProperties {
     this.store.updateText(this.layer().id, patch);
   }
   protected text(event: Event): void {
-    const id = this.layer().id;
     const text = (event.target as HTMLTextAreaElement).value;
-    const node = [...document.querySelectorAll<HTMLElement>('.text-layer')].find(
-      (element) => element.dataset['layerId'] === id,
-    );
-    if (!node) {
-      this.update({ text });
-      return;
-    }
-    const measure = node.cloneNode(false) as HTMLElement;
-    measure.textContent = text;
-    measure.style.position = 'fixed';
-    measure.style.left = '-10000px';
-    measure.style.top = '0';
-    measure.style.width = `${this.layer().width}px`;
-    measure.style.height = 'auto';
-    measure.style.transform = 'none';
-    measure.style.visibility = 'hidden';
-    document.body.append(measure);
-    const height = Math.max(this.layer().height, Math.ceil(measure.getBoundingClientRect().height));
-    measure.remove();
-    this.update({ text, height });
+    this.update({ text });
   }
+
   protected font(event: Event): void {
     const family = (event.target as HTMLSelectElement).value;
     const font = this.fonts.find((font) => font === family);

@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, OnDestroy } from '@angular/core';
 import { EditorStore, HistoryEntry, HistorySnapshot } from '../editor-store';
 import { HISTORY_REPOSITORY } from './history-repository';
 import { TEMPLATE_BACKUP } from './template-backup';
@@ -8,7 +8,7 @@ export type SaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unavailable
 
 /** Serializes completed history snapshots; a failed write leaves the editor usable in memory. */
 @Injectable()
-export class HistoryPersistence {
+export class HistoryPersistence implements OnDestroy {
   private readonly store = inject(EditorStore);
   private readonly repository = inject(HISTORY_REPOSITORY);
   private readonly backup = inject(TEMPLATE_BACKUP);
@@ -19,12 +19,20 @@ export class HistoryPersistence {
   readonly backupAvailable = signal(false);
   readonly canRestoreBackup = computed(
     () =>
+      this.writerAvailable() &&
       this.backupAvailable() &&
       this.fallbackEntries === this.store.history() &&
       !this.store.hasUncommittedChange(),
   );
+  readonly writerAvailable = signal(true);
   readonly recoveredFromBackup = signal(false);
   private readonly canWrite = signal(false);
+  private destroyed = false;
+  private releaseLock: (() => void) | null = null;
+  private readonly releaseOnPageHide = () => {
+    this.releaseLock?.();
+    this.releaseLock = null;
+  };
   private initialized = false;
   private writing = false;
   private pending: HistorySnapshot | null = null;
@@ -36,7 +44,7 @@ export class HistoryPersistence {
 
   constructor() {
     effect(() => {
-      const snapshot = this.store.historySnapshot();
+      const snapshot = this.store.recoverySnapshot();
       if (!this.ready() || !this.canWrite()) return;
       if (
         this.observed?.entries === snapshot.entries &&
@@ -68,7 +76,7 @@ export class HistoryPersistence {
       return;
     }
     if (this.status() === 'error') {
-      this.enqueue(this.store.historySnapshot());
+      this.enqueue(this.store.recoverySnapshot());
     }
   }
 
@@ -81,14 +89,18 @@ export class HistoryPersistence {
     this.fallbackEntries = null;
     this.persistedEntries = null;
     this.recoveredFromBackup.set(true);
-    this.observed = this.store.historySnapshot();
+    this.observed = this.store.recoverySnapshot();
     this.canWrite.set(true);
-    this.enqueue(this.store.historySnapshot());
+    this.enqueue(this.store.recoverySnapshot());
   }
 
   private async readInitial(): Promise<void> {
     try {
+      await this.acquireLock();
       const saved = await this.repository.read();
+      if (this.destroyed) return;
+      if (!saved && this.backup.read())
+        throw new Error('A saved backup is available. Restore it before starting a new document.');
       // Early builds saved the bundled example as the initial document. Migrate only
       // that untouched one-entry journal; any user edits remain intact.
       const snapshot =
@@ -99,7 +111,7 @@ export class HistoryPersistence {
           ? null
           : saved;
       if (snapshot) this.store.restore(snapshot);
-      this.observed = this.store.historySnapshot();
+      this.observed = this.store.recoverySnapshot();
       this.persistedEntries = snapshot?.entries ?? null;
       this.fallbackEntries = null;
       this.backupCandidate = null;
@@ -110,7 +122,7 @@ export class HistoryPersistence {
       this.status.set(snapshot ? 'saved' : 'saving');
       this.ready.set(true);
       this.canWrite.set(true);
-      if (!snapshot) this.enqueue(this.store.historySnapshot());
+      if (!snapshot) this.enqueue(this.store.recoverySnapshot());
     } catch (error: unknown) {
       this.fallbackEntries = this.store.history();
       this.canWrite.set(false);
@@ -133,6 +145,35 @@ export class HistoryPersistence {
     }
   }
 
+  private async acquireLock(): Promise<void> {
+    if (this.destroyed) throw new Error('Editor closed.');
+    if (this.releaseLock || !navigator.locks) return;
+    const acquired = await new Promise<boolean>((resolve, reject) => {
+      void navigator.locks
+        .request('html-template-editor-writer', { ifAvailable: true }, async (lock) => {
+          if (!lock || this.destroyed) {
+            resolve(false);
+            return;
+          }
+          await new Promise<void>((release) => {
+            this.releaseLock = release;
+            resolve(true);
+          });
+        })
+        .catch(reject);
+    });
+    this.writerAvailable.set(acquired);
+    if (!acquired)
+      throw new Error('This document is open in another tab. Close it and select Retry here.');
+    window.addEventListener('pagehide', this.releaseOnPageHide);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    window.removeEventListener('pagehide', this.releaseOnPageHide);
+    this.releaseOnPageHide();
+  }
+
   private enqueue(snapshot: HistorySnapshot): void {
     this.pending = snapshot;
     this.latestVersion++;
@@ -145,16 +186,17 @@ export class HistoryPersistence {
     if (this.writing) return;
     this.writing = true;
     try {
-      while (this.pending) {
+      while (this.pending && !this.destroyed) {
         const snapshot = this.pending;
         const version = this.latestVersion;
         this.pending = null;
         try {
+          await this.acquireLock();
           if (snapshot.entries === this.persistedEntries)
             await this.repository.writePosition(snapshot.position);
           else await this.repository.write(snapshot);
         } catch (error: unknown) {
-          this.pending ??= this.store.historySnapshot();
+          this.pending ??= this.store.recoverySnapshot();
           this.persistedEntries = null;
           this.error.set(error instanceof Error ? error.message : 'History could not be saved.');
           this.status.set('error');
@@ -173,7 +215,7 @@ export class HistoryPersistence {
       }
     } finally {
       this.writing = false;
-      if (this.pending && this.status() === 'saving') void this.flush();
+      if (!this.destroyed && this.pending && this.status() === 'saving') void this.flush();
     }
   }
 }

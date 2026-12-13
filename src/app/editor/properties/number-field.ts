@@ -9,9 +9,12 @@ import { Component, computed, input, output, signal } from '@angular/core';
       >
       <div class="number-control">
         <input
-          type="number"
+          type="text"
           inputmode="numeric"
-          step="1"
+          role="spinbutton"
+          [attr.aria-valuenow]="value()"
+          [attr.aria-valuemin]="Number.isFinite(min()) ? min() : null"
+          [attr.aria-valuemax]="Number.isFinite(max()) ? max() : null"
           [attr.min]="Number.isFinite(min()) ? min() : null"
           [attr.max]="Number.isFinite(max()) ? max() : null"
           [value]="display()"
@@ -23,6 +26,8 @@ import { Component, computed, input, output, signal } from '@angular/core';
           (input)="change($event)"
           (blur)="finish()"
           (keydown.enter)="confirm($event)"
+          (keydown.arrowup)="$event.preventDefault(); step(1)"
+          (keydown.arrowdown)="$event.preventDefault(); step(-1)"
         />
         <div class="number-steps">
           <button

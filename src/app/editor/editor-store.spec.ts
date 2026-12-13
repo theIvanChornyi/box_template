@@ -174,3 +174,31 @@ describe('Example document', () => {
     expect(store.canRedo()).toBe(false);
   });
 });
+
+describe('History retention', () => {
+  it('keeps undo, redo and branch replacement valid after pruning old entries', () => {
+    const store = new EditorStore();
+    store.add('image');
+    const id = store.selectedId()!;
+    for (let x = 21; x <= 240; x++) store.updateImage(id, { x });
+    expect(store.history()).toHaveLength(200);
+    expect(new Set(store.history().map((entry) => entry.id)).size).toBe(200);
+    store.beginEdit('Move image');
+    store.updateImage(id, { y: 99 });
+    const recovered = new EditorStore();
+    recovered.restore(store.recoverySnapshot());
+    expect(recovered.history()).toHaveLength(200);
+    expect(recovered.template().components[0].y).toBe(99);
+    recovered.undo();
+    expect(recovered.template().components[0].y).toBe(20);
+    store.cancelEdit();
+    store.jumpTo(store.history()[0].id);
+    expect(store.canUndo()).toBe(false);
+    expect(store.canRedo()).toBe(true);
+    store.redo();
+    store.updateImage(id, { y: 77 });
+    expect(store.canRedo()).toBe(false);
+    store.undo();
+    expect(store.template().components[0].y).toBe(20);
+  });
+});

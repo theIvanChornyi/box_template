@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import { fitTextHeight } from './ui/text-layout';
 import { createExampleTemplate } from './model/example-template';
 import {
   addLayer,
@@ -76,6 +77,16 @@ export class EditorStore {
     entries: this.history(),
     position: this.historyPosition(),
   }));
+  readonly recoverySnapshot = computed<HistorySnapshot>(() => {
+    const snapshot = this.historySnapshot();
+    const edit = this.state().edit;
+    if (!edit || !this.hasUncommittedChange()) return snapshot;
+    const entries = [
+      ...snapshot.entries.slice(0, snapshot.position + 1),
+      { id: this.nextEntryId, label: edit.label, template: edit.template },
+    ].slice(-200);
+    return { entries, position: entries.length - 1 };
+  });
   readonly currentEntryId = computed(() => this.history()[this.historyPosition()].id);
   readonly template = computed(
     () => this.state().edit?.template ?? this.history()[this.historyPosition()].template,
@@ -187,7 +198,20 @@ export class EditorStore {
     this.command('Reorder layers', (state) => placeLayer(state, id, targetId, side));
   }
   updateText(id: string, patch: TextPatch): void {
-    this.apply('Edit text', (state) => updateText(state, id, patch));
+    const layer = this.template().components.find((item) => item.id === id);
+    if (layer?.type !== 'text') return;
+    const next = { ...layer, ...patch };
+    const affectsLayout = [
+      'text',
+      'width',
+      'height',
+      'fontSize',
+      'fontFamily',
+      'fontWeight',
+      'fontStyle',
+    ].some((key) => Object.hasOwn(patch, key));
+    const height = affectsLayout ? fitTextHeight(next) : layer.height;
+    this.apply('Edit text', (state) => updateText(state, id, { ...patch, height }));
   }
   updateImage(id: string, patch: Omit<ImagePatch, 'width' | 'height'>): void {
     this.apply('Edit image', (state) => updateImage(state, id, patch));
@@ -199,7 +223,10 @@ export class EditorStore {
     this.apply('Resize image', (state) => setImageGeometry(state, id, geometry));
   }
   setTextGeometry(id: string, geometry: ImageGeometry): void {
-    this.apply('Resize text', (state) => setTextGeometry(state, id, geometry));
+    const layer = this.template().components.find((item) => item.id === id);
+    if (layer?.type !== 'text') return;
+    const height = fitTextHeight({ ...layer, ...geometry });
+    this.apply('Resize text', (state) => setTextGeometry(state, id, { ...geometry, height }));
   }
 
   replaceImageSource(id: string, src: string, width: number, height: number): void {
@@ -263,7 +290,7 @@ export class EditorStore {
     if (equalDocuments(template, this.history()[this.historyPosition()].template)) return;
     const entry: HistoryEntry = { id: this.nextEntryId++, label, template };
     this.state.update((state) => {
-      const entries = [...state.entries.slice(0, state.position + 1), entry];
+      const entries = [...state.entries.slice(0, state.position + 1), entry].slice(-200);
       return this.withValidSelection({ ...state, entries, position: entries.length - 1 });
     });
   }

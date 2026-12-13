@@ -111,8 +111,8 @@ export class TemplateStage implements OnDestroy {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     const point = this.canvasPoint(event);
-    gesture.last = point;
     this.applyGesture(gesture, point, event.altKey);
+    gesture.last = point;
   }
   private applyGesture(gesture: Gesture, point: Point, altKey: boolean): void {
     const delta = { x: point.x - gesture.start.x, y: point.y - gesture.start.y };
@@ -133,10 +133,13 @@ export class TemplateStage implements OnDestroy {
         x: gesture.layer.x + gesture.layer.width / 2,
         y: gesture.layer.y + gesture.layer.height / 2,
       };
-      const from = Math.atan2(gesture.start.y - center.y, gesture.start.x - center.x);
+      const from = Math.atan2(gesture.last.y - center.y, gesture.last.x - center.x);
       const to = Math.atan2(point.y - center.y, point.x - center.x);
       const deltaAngle = ((((to - from) * 180) / Math.PI + 540) % 360) - 180;
-      const rotate = Math.max(-360, Math.min(360, Math.round(gesture.layer.rotate + deltaAngle)));
+      const current = this.store.template().components.find((item) => item.id === gesture.id);
+      if (!current) return;
+      const angle = current.rotate + deltaAngle;
+      const rotate = angle > 360 ? angle - 360 : angle < -360 ? angle + 360 : angle;
       if (gesture.layer.type === 'image') this.store.updateImage(gesture.id, { rotate });
       else this.store.updateText(gesture.id, { rotate });
     } else if (gesture.corner) {

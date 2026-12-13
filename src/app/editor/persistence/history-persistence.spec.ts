@@ -74,6 +74,24 @@ async function setup(repository: ControlledRepository, backup = new ControlledBa
 }
 
 describe('History persistence queue', () => {
+  it('preserves a backup when the journal is absent', async () => {
+    const repository = new ControlledRepository();
+    const backup = new ControlledBackup();
+    const original = new EditorStore();
+    original.add('text');
+    backup.value = original.template();
+    const { fixture, persistence, store } = await setup(repository, backup);
+    expect(persistence.status()).toBe('unavailable');
+    expect(persistence.canRestoreBackup()).toBe(true);
+    expect(repository.writes).toHaveLength(0);
+    expect(backup.writes).toHaveLength(0);
+    persistence.restoreBackup();
+    await fixture.whenStable();
+    expect(store.template()).toEqual(backup.value);
+    expect(repository.writes).toHaveLength(1);
+    repository.writes[0].resolve();
+  });
+
   it('replaces only an untouched auto-created example with an empty first document', async () => {
     const repository = new ControlledRepository();
     const old = new EditorStore();
@@ -86,7 +104,7 @@ describe('History persistence queue', () => {
     expect(repository.writes[0].snapshot.entries[0].template.components).toHaveLength(0);
     repository.writes[0].resolve();
   });
-  it('writes completed actions in order and marks only the latest transaction saved', async () => {
+  it('saves active edits as one recovery step and marks only the latest transaction saved', async () => {
     const repository = new ControlledRepository();
     const original = new EditorStore();
     original.initializeExample();
@@ -111,7 +129,12 @@ describe('History persistence queue', () => {
     store.updateText('example-title', { text: 'New title' });
     await fixture.whenStable();
     expect(store.hasUncommittedChange()).toBe(true);
-    expect(repository.writes).toHaveLength(1);
+    expect(repository.writes).toHaveLength(2);
+    const recovered = new EditorStore();
+    recovered.restore(repository.writes[1].snapshot);
+    expect(recovered.template().components[1]).toMatchObject({ text: 'New title' });
+    recovered.undo();
+    expect(recovered.template().components[1]).toMatchObject({ text: 'Amalfi' });
     store.commitEdit();
     await fixture.whenStable();
     expect(store.hasUncommittedChange()).toBe(false);
@@ -122,7 +145,7 @@ describe('History persistence queue', () => {
     repository.writes[1].resolve();
     await fixture.whenStable();
     expect(persistence.status()).toBe('saving');
-    expect(repository.writes).toHaveLength(3);
+    await vi.waitFor(() => expect(repository.writes).toHaveLength(3));
     expect(repository.writes[2].snapshot.entries.at(-1)?.template.components[1]).toMatchObject({
       text: 'Latest title',
     });
@@ -150,7 +173,7 @@ describe('History persistence queue', () => {
     expect(store.template().components).toHaveLength(0);
     await persistence.retry();
     await fixture.whenStable();
-    expect(repository.writes).toHaveLength(3);
+    await vi.waitFor(() => expect(repository.writes).toHaveLength(3));
     expect(repository.writes[2].snapshot.position).toBe(0);
     expect(repository.writes[2].snapshot.entries).toHaveLength(1);
     repository.writes[2].resolve();

@@ -35,15 +35,17 @@
         >
           <app-icon name="file" />New blank
         </button>
-        <label class="toolbar-file-button">
+        <button type="button" (click)="importInput.click()">
           <app-icon name="upload" />Import JSON
-          <input
-            type="file"
-            accept=".json,application/json"
-            (change)="importJson($event)"
-            aria-label="Import JSON file"
-          />
-        </label>
+        </button>
+        <input
+          #importInput
+          type="file"
+          hidden
+          accept=".json,application/json"
+          (change)="importJson($event)"
+          aria-label="Import JSON file"
+        />
       </div>
       <div class="toolbar-end">
         @if (importError()) {
@@ -51,33 +53,30 @@
         }
         <span class="build-status" role="status" aria-live="polite" [title]="persistence.error()"
           ><span class="status-dot" aria-hidden="true"></span>
-          @if (persistence.status() === 'saved' && store.hasUncommittedChange()) {
-            Editing…
-          } @else {
-            @switch (persistence.status()) {
-              @case ('saving') {
-                Saving…
+          @switch (persistence.status()) {
+            @case ('saving') {
+              Saving…
+            }
+            @case ('saved') {
+              @if (persistence.recoveredFromBackup()) {
+                Saved document · history reset
+              } @else {
+                Saved locally
               }
-              @case ('saved') {
-                @if (persistence.recoveredFromBackup()) {
-                  Saved document · history reset
-                } @else {
-                  Saved locally
-                }
-              }
-              @case ('error') {
-                Changes not saved
-              }
-              @case ('unavailable') {
-                History unavailable · changes not saved
-              }
-              @default {
-                Loading…
-              }
+            }
+            @case ('error') {
+              Changes not saved
+            }
+            @case ('unavailable') {
+              History unavailable · changes not saved
+            }
+            @default {
+              Loading…
             }
           }
         </span>
         @if (persistence.status() === 'error' || persistence.status() === 'unavailable') {
+          <span class="import-error" role="alert">{{ persistence.error() }}</span>
           <button (click)="persistence.retry()" [title]="persistence.error()">Retry</button>
         }
         @if (persistence.canRestoreBackup() && persistence.status() === 'unavailable') {

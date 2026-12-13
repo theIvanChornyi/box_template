@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ElementRef,
+  viewChild,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { EditorStore } from '../editor-store';
 import { ImageSource } from '../images/image-source';
 import { ImageLayer, ImagePatch } from '../model/template-state';
@@ -11,6 +20,11 @@ import { NumberField } from './number-field';
   styleUrl: './property-fields.css',
 })
 export class ImageProperties {
+  private readonly primaryField =
+    viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('primaryField');
+  focusPrimary(): void {
+    this.primaryField()?.nativeElement.focus();
+  }
   readonly layer = input.required<ImageLayer>();
   protected readonly store = inject(EditorStore);
   protected readonly sources = inject(ImageSource);

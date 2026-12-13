@@ -1,7 +1,7 @@
 import {
   afterNextRender,
+  computed,
   Component,
-  ElementRef,
   inject,
   Injector,
   signal,
@@ -37,7 +37,8 @@ export class Editor {
   protected readonly template = this.store.template;
   protected readonly persistence = inject(HistoryPersistence);
   protected readonly sources = inject(ImageSource);
-  private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly textProperties = viewChild(TextProperties);
+  private readonly imageProperties = viewChild(ImageProperties);
   private readonly injector = inject(Injector);
   private readonly stage = viewChild(TemplateStage);
   protected readonly importError = signal('');
@@ -56,14 +57,14 @@ export class Editor {
     afterNextRender(
       () => {
         if (this.store.selectedId() !== id) return;
-        const selector =
-          type === 'text' ? 'textarea[aria-label="Text"]' : 'input[aria-label="Image URL"]';
-        this.hostElement.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+        if (type === 'text') this.textProperties()?.focusPrimary();
+        else this.imageProperties()?.focusPrimary();
       },
       { injector: this.injector },
     );
   }
   protected newBlank(): void {
+    if (!this.confirmReplace()) return;
     this.importError.set('');
     this.store.newBlank();
   }
@@ -74,22 +75,37 @@ export class Editor {
     if (!file) return;
     this.importError.set('');
     try {
-      this.store.importTemplate(await importTemplateFile(file));
+      const template = await importTemplateFile(file);
+      if (this.confirmReplace()) this.store.importTemplate(template);
     } catch (error: unknown) {
       this.importError.set(
         error instanceof Error ? error.message : 'The file could not be imported.',
       );
     }
   }
-  protected layerName(layer: Layer): string {
-    if (layer.type === 'text')
-      return layer.text.trim().replace(/\s+/g, ' ').slice(0, 50) || 'Empty text';
-    return `Image ${
-      this.template()
-        .components.filter((item) => item.type === 'image')
-        .findIndex((item) => item.id === layer.id) + 1
-    }`;
+  private confirmReplace(): boolean {
+    return (
+      (!this.template().components.length && this.store.history().length === 1) ||
+      window.confirm(
+        'Replace this document and clear its history? Export JSON first to keep a copy.',
+      )
+    );
   }
+  private readonly layerNames = computed(() => {
+    let image = 0;
+    return new Map(
+      this.template().components.map((layer) => [
+        layer.id,
+        layer.type === 'text'
+          ? layer.text.trim().replace(/\s+/g, ' ').slice(0, 50) || 'Empty text'
+          : `Image ${++image}`,
+      ]),
+    );
+  });
+  protected layerName(layer: Layer): string {
+    return this.layerNames().get(layer.id) ?? '';
+  }
+
   protected startLayerDrag(id: string, event: DragEvent): void {
     if (!event.dataTransfer) return;
     this.draggedLayerId.set(id);

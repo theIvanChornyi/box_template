@@ -2,6 +2,17 @@
 
 A browser-based Angular editor for a 300 × 600 HTML banner. Add text and images, edit their properties, drag, resize and rotate them on the canvas, reorder layers, and move through persistent Undo/Redo history. A new browser profile opens a blank document. Returning to the same origin restores the saved document and history. The checked lockfile resolves Angular 22.3.3 and TypeScript 6.0.3.
 
+## Quick start
+
+With Node.js 26.x or 24.15+ installed, run these commands from the project folder.
+
+```sh
+npx --yes pnpm@11.25.0 install --frozen-lockfile
+npx --yes pnpm@11.25.0 dev
+```
+
+Open <http://127.0.0.1:4200/>. No API keys are required.
+
 ## Run locally
 
 Use Git and Node.js **26.x** (`.node-version` records the tested 26.12.1), or **24.15+**. Access to this private repository is required. npm comes with Node.js. The Makefile gets the pinned pnpm 11.25.0 through `npx`; no global pnpm installation is required.
@@ -42,9 +53,18 @@ make check
 make build
 ```
 
-`make check` installs from the lockfile and runs formatting, TypeScript and the 62 Vitest tests. `make build` installs and produces files in `dist/template-editor/browser/`. The underlying scripts are also available through pnpm (`pnpm test` runs in watch mode, `pnpm format` applies Prettier).
+`make check` installs from the lockfile and runs formatting, TypeScript and the Vitest tests. `make build` installs and produces files in `dist/template-editor/browser/`. The underlying scripts are also available through pnpm (`pnpm test` runs in watch mode, `pnpm format` applies Prettier).
 
 On 13 December 2026, `make run`, `make check` and `make build` passed in a clean copy without `node_modules`, an Angular cache, a build directory, Git metadata or browser data. The first command installed 277 packages from the frozen lockfile using the local pnpm package store, then served the app on port 4200. The checks passed with **62 tests** and a production build. In a fresh Chrome context, the first document had zero layers and no visible history entries; adding text, saving and reloading restored the text and history. This verifies the clean-start scenario T15 in [the acceptance plan](docs/plan.md).
+
+### Browser regression checks
+
+```sh
+npx --yes pnpm@11.25.0 exec playwright install chromium
+npx --yes pnpm@11.25.0 test:e2e
+```
+
+Playwright starts its own local server. The six scenarios cover signed keyboard input, active-field reload, text layout, missing-journal recovery, tab ownership, replacement confirmation, JSON round trip and continuous rotation. To use installed Google Chrome on macOS or Linux, run `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
 
 ## Try it
 
@@ -53,7 +73,7 @@ On 13 December 2026, `make run`, `make check` and `make build` passed in a clean
 3. Drag a layer near the canvas center or edge to see snapping guides. Hold **Alt/Option** while dragging to bypass snapping. Use the four corner handles to resize either layer; use the round handle above it to rotate. In Layers, drag the dotted handle to change stacking order, use the ↑/↓ buttons, or click the eye to hide and show a layer. The Properties fields offer exact integer input and visible step buttons.
 4. Use **Undo** and **Redo**, or select any History row. Reload the page after “Saved locally” appears to check that the document, history and current position return. **Export JSON** downloads the current document as `template.json`; **Import JSON** opens that file as a new document.
 
-Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, **Delete** removes the selected layer, and the arrow keys move it by 1 px per key event. Holding an arrow key creates one History step. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture; otherwise it clears the selection. Clicking empty space inside the banner clears the selection; clicks outside it keep the selection. **New blank** clears the document and its history. Import also starts a fresh history; an invalid file leaves the current document intact and shows an error.
+Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** redoes, **Delete** removes the selected layer, and the arrow keys move it by 1 px per key event. Holding an arrow key creates one History step. Inside an input or text area, the browser handles text editing shortcuts. **Escape** cancels an active pointer gesture; otherwise it clears the selection. Clicking empty space inside the banner clears the selection; clicks outside it keep the selection. **New blank** asks before replacing existing work and clears the document and its history after confirmation. Import asks before replacing existing work and also starts a fresh history; an invalid file leaves the current document intact and shows an error.
 
 ## How the editor is built
 
@@ -67,7 +87,7 @@ Outside editable fields, **⌘Z / Ctrl+Z** undoes, **⇧⌘Z / Ctrl+Shift+Z** re
 | `src/app/editor/images/`               | Local file reading, image decoding and protection from stale loads                 |
 | `src/app/editor/persistence/`          | IndexedDB journal and assets, localStorage backup, JSON export and import          |
 
-A field keeps an unfinished value locally. A valid change goes to `EditorStore`, which applies a typed immutable operation to `TemplateState`. Computed signals update the native DOM preview and both side panels from the same document. A drag, resize, rotation, slider gesture or field edit becomes one History entry when it finishes. Undo/Redo and History navigation select stored document states; a new edit after Undo replaces the future branch.
+A numeric field keeps its raw string locally, including an intermediate minus sign. Valid values update the preview immediately. Invalid drafts revert to the latest accepted value on blur. A valid change goes to `EditorStore`, which applies a typed immutable operation to `TemplateState`. Computed signals update the native DOM preview and both side panels from the same document. A drag, resize, rotation, slider gesture or field edit becomes one History entry when it finishes. Valid active edits also persist as one provisional recovery step, so reloading a focused field restores its latest saved value. The journal retains the latest 200 entries. Undo/Redo and History navigation select stored document states; a new edit after Undo replaces the future branch.
 
 `TemplateState.components` is ordered **bottom to top**. The last component is the frontmost DOM layer. Layers displays the same collection in reverse, so its top row is visually on top. The selected layer ID, transient guides, form drafts, playback objects and storage status are editor state; they are not part of exported JSON. Selection resets on reload.
 
@@ -75,16 +95,20 @@ Layer visibility is stored with each layer and included in JSON export. A hidden
 
 ## Storage and recovery
 
-IndexedDB stores the full History journal, its current position and uploaded image data. Uploaded files are referenced by a content hash, so moving or editing a layer does not duplicate the file. A completed history step and its required assets are written together. “Saved locally” appears after the latest write succeeds.
+IndexedDB stores the full History journal, its current position and uploaded image data. Uploaded files are referenced by a content hash, so moving or editing a layer does not duplicate the file. A history snapshot, including any active provisional step, and its required assets are written together. “Saved locally” appears after the latest write succeeds.
 
-After a successful journal write, localStorage receives a separate backup of the **current document only**. A valid IndexedDB journal takes priority. If the journal cannot be read, the editor remains usable in memory, shows an error and offers **Retry**; if a valid backup exists, **Restore backup** starts a new one-entry history from that document. Export JSON uses the current in-memory document even when saving fails. Older saved text layers are upgraded with height and rotation defaults on read; an untouched example automatically saved by an early build is replaced with a blank first document.
+After a successful journal write, localStorage receives a separate backup of the **current document only**. A valid IndexedDB journal takes priority. If the journal cannot be read or is missing while a backup exists, the editor remains usable in memory, shows an error and offers **Retry**; if a valid backup exists, **Restore backup** starts a new one-entry history from that document. Export JSON uses the current in-memory document even when saving fails. Older saved text layers are upgraded with height and rotation defaults on read; an untouched example automatically saved by an early build is replaced with a blank first document.
+
+Text height is a minimum. Editing text, width or typography grows the block as needed to keep its content visible. A manually reduced height cannot hide text. The container still clips content outside its 300 × 600 bounds.
+
+Modern browsers use Web Locks to allow one saving tab per origin. A second tab displays a warning and cannot overwrite the journal or restore a backup. Close the first tab and select Retry in the second before making edits. Browsers without Web Locks should be used with one tab only.
 
 ## Limits
 
 - This is a desktop layout with a 1080 px minimum width. On shorter viewports, the canvas area scrolls.
 - Data stays in this browser and origin. It is not synchronized across devices; clearing browser storage removes saved history and uploads. Browser storage quotas or failures may prevent saving, with a visible warning.
-- JSON export contains the current document and embedded uploaded images, not history. Import accepts a valid Template Editor `.json` document up to 20 MB. There is no downloadable HTML file. The live canvas itself uses ordinary HTML elements.
+- JSON export contains the current document and embedded uploaded images, not history. Import accepts a valid Template Editor `.json` document in the same format as export. File sizes are limited by available browser memory and storage. There is no downloadable HTML file. The live canvas itself uses ordinary HTML elements.
 - External HTTP(S) images depend on the URL remaining available. Uploaded files stay local to the browser.
 - Numeric fields display whole values. Linked image dimensions can retain fractional internal CSS/JSON values to preserve the exact aspect ratio.
 
-The [specification](docs/specification.md), [architecture](docs/architecture.md), [acceptance results](docs/acceptance.md) and [post-acceptance changes](docs/change-request-2026-12-13.md) provide the detailed decisions and checks. GitHub Actions remain deferred by request.
+The [specification](docs/specification.md), [architecture](docs/architecture.md), [acceptance results](docs/acceptance.md) and [post-acceptance changes](docs/change-request-2026-12-13.md) provide the detailed decisions and checks. GitHub Actions run formatting, type checking, unit tests and the production build on pushes to main and pull requests. Browser checks can be run locally with the command above.

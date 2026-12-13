@@ -278,7 +278,13 @@ export class IndexedDbHistoryRepository implements HistoryRepository {
         const request = journalStore.get('current');
         request.onsuccess = () => {
           const journal: unknown = request.result;
-          if (!record(journal)) {
+          if (
+            !record(journal) ||
+            !Array.isArray(journal['entries']) ||
+            !Number.isSafeInteger(position) ||
+            position < 0 ||
+            position >= journal['entries'].length
+          ) {
             transaction.abort();
             return;
           }

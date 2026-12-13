@@ -49,6 +49,13 @@ describe('Editor interactions', () => {
     expect(screen.querySelector<HTMLButtonElement>('[aria-label="Undo"]')?.disabled).toBe(true);
     expect(screen.textContent).not.toContain('Saved locally');
   });
+  it('opens the JSON picker from a standard toolbar button', async () => {
+    const { screen } = await setup();
+    const input = screen.querySelector<HTMLInputElement>('input[aria-label="Import JSON file"]')!;
+    const open = vi.spyOn(input, 'click').mockImplementation(() => {});
+    click(screen, 'Import JSON');
+    expect(open).toHaveBeenCalledOnce();
+  });
   it('focuses the matching Properties field after adding text or an image', async () => {
     const { fixture, screen, store } = await setup();
     const addText = [...screen.querySelectorAll<HTMLButtonElement>('button')].find(
